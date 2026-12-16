@@ -303,9 +303,115 @@ ${FORMATO_JSON(true)}`;
     return out;
   }
 
+
+  /* ---------------- foto de referência: a IA "olha" a foto ---------------- */
+  D.iaDescreverFoto = async function (src, sinal) {
+    const cfg = D.iaConfig(), P = D.IA_PROVEDORES[cfg.provedor] || {};
+    const pedido = 'Descreva esta foto em português do Brasil, em até 80 palavras, para montar uma apresentação de segurança do trabalho: o que aparece, onde é, quem está (sem nomes), equipamentos, riscos e boas práticas visíveis. Não invente números.';
+    const ctrl = new AbortController(); const lim = setTimeout(() => ctrl.abort(), 60000);
+    if (sinal) sinal.addEventListener('abort', () => ctrl.abort());
+    try {
+      if (P.tipo === 'gemini' && tem(cfg.chave)) {
+        const m = /^data:(image\/[a-z+]+);base64,(.*)$/.exec(src); if (!m) return '';
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(tem(cfg.modelo) ? cfg.modelo : P.modelo)}:generateContent`, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.chave.trim() },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: pedido }, { inline_data: { mime_type: m[1], data: m[2] } }] }] }) });
+        const j = await r.json(); const c = j.candidates && j.candidates[0];
+        return c && c.content ? c.content.parts.map((x) => x.text || '').join('').trim().slice(0, 900) : '';
+      }
+      if (P.tipo === 'offline') return '';
+      const corpo = { model: 'openai', messages: [{ role: 'user', content: [{ type: 'text', text: pedido }, { type: 'image_url', image_url: { url: src } }] }], private: true, referrer: 'animados' };
+      for (const url of ['https://text.pollinations.ai/openai', 'https://gen.pollinations.ai/v1/chat/completions']) {
+        try {
+          const r = await fetch(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+          if (!r.ok) continue;
+          const j = await r.json(); const msg = j.choices && j.choices[0] && j.choices[0].message;
+          if (msg && typeof msg.content === 'string' && msg.content.trim()) return msg.content.trim().slice(0, 900);
+        } catch (e) { if (sinal && sinal.aborted) throw new Error('Cancelado.'); }
+      }
+    } catch (e) { if (/Cancelado/.test(e.message)) throw e; } finally { clearTimeout(lim); }
+    return '';
+  };
+  /* cores principais da foto, para o visual dos slides combinar com ela */
+  D.coresDaFoto = function (src) {
+    return new Promise((res) => {
+      const im = new Image();
+      im.onload = () => {
+        const c = document.createElement('canvas'); c.width = 48; c.height = 48; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 48, 48);
+        const d = g.getImageData(0, 0, 48, 48).data, cx = {};
+        for (let i = 0; i < d.length; i += 4) { const k = [d[i] >> 5, d[i + 1] >> 5, d[i + 2] >> 5].join(','); (cx[k] = cx[k] || { n: 0, r: 0, g: 0, b: 0 }); cx[k].n++; cx[k].r += d[i]; cx[k].g += d[i + 1]; cx[k].b += d[i + 2]; }
+        const cores = Object.values(cx).map((o) => { const r = o.r / o.n, gg = o.g / o.n, b = o.b / o.n, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b); return { r, g: gg, b, n: o.n, sat: mx ? (mx - mn) / mx : 0, lum: (0.299 * r + 0.587 * gg + 0.114 * b) / 255 }; });
+        const hex = (o, f) => '#' + [o.r, o.g, o.b].map((v) => Math.round(Math.max(0, Math.min(255, v * (f || 1)))).toString(16).padStart(2, '0')).join('');
+        const viva = cores.filter((o) => o.sat > 0.45 && o.lum > 0.3).sort((a, b) => b.n * b.sat - a.n * a.sat)[0];
+        const escura = cores.filter((o) => o.n > 8).sort((a, b) => (a.lum - a.sat * 0.3) - (b.lum - b.sat * 0.3))[0] || cores[0];
+        let principal = escura; let f = 1; if (principal.lum > 0.3) f = 0.3 / principal.lum;
+        let acento = '#F59E0B';
+        if (viva) { const k = viva.lum < 0.55 ? 0.55 / viva.lum : 1; acento = hex(viva, Math.min(k, 2.2)); }
+        res({ principal: hex(principal, f), acento });
+      };
+      im.onerror = () => res(null); im.src = src;
+    });
+  };
+  async function usarFoto(pedido, base, sinal) {
+    if (!base.fotoRef) return pedido;
+    if (D.iaProgresso) D.iaProgresso('Olhando a sua foto…');
+    const desc = await D.iaDescreverFoto(base.fotoRef, sinal);
+    base._descFoto = desc;
+    return desc ? `${pedido}\n\nO usuário enviou uma FOTO. Monte os slides de acordo com o que aparece nela: ${desc}` : `${pedido}\n(O usuário enviou uma foto de referência; ela vai na capa e em um slide de foto.)`;
+  }
+
+
+  /* ---------------- PESQUISA: perguntas livres, com busca na internet quando possível ---------------- */
+  const SIST_PESQ = 'Você é um assistente de pesquisa em português do Brasil, preciso e direto. Responda com base em fatos; quando houver normas brasileiras (NRs, leis, ANTT, ABNT), cite o número. Se não tiver certeza, diga. Organize com títulos curtos e listas quando ajudar. No fim, liste as fontes (links) que você usou, se houver.';
+  D.iaPesquisar = async function (pergunta, historico, sinal) {
+    const cfg = D.iaConfig(), P = D.IA_PROVEDORES[cfg.provedor] || {};
+    const msgs = [{ role: 'system', content: SIST_PESQ }].concat((historico || []).slice(-8)).concat([{ role: 'user', content: pergunta }]);
+    // Gemini com chave: usa a busca do Google embutida
+    if (P.tipo === 'gemini' && tem(cfg.chave)) {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(tem(cfg.modelo) ? cfg.modelo : P.modelo)}:generateContent`, { method: 'POST', signal: sinal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.chave.trim() },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: SIST_PESQ }] }, tools: [{ google_search: {} }], contents: msgs.slice(1).map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })) }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error((j.error && j.error.message) || 'A IA recusou o pedido.');
+      const c = j.candidates && j.candidates[0];
+      const texto = c && c.content ? c.content.parts.map((x) => x.text || '').join('') : '';
+      const fontes = ((c && c.groundingMetadata && c.groundingMetadata.groundingChunks) || []).map((g) => g.web).filter(Boolean).map((w) => ({ titulo: w.title, url: w.uri }));
+      return { texto, fontes, fonte: 'Gemini + Google' };
+    }
+    if (P.tipo !== 'offline') {
+      for (const modelo of ['searchgpt', 'openai-large', 'openai']) {
+        try {
+          const ctrl = new AbortController(); const lim = setTimeout(() => ctrl.abort(), 90000);
+          if (sinal) sinal.addEventListener('abort', () => ctrl.abort());
+          const r = await fetch('https://text.pollinations.ai/openai', { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: modelo, messages: msgs, private: true, referrer: 'animados' }) });
+          clearTimeout(lim);
+          if (!r.ok) continue;
+          const j = await r.json(); const m = j.choices && j.choices[0] && j.choices[0].message;
+          if (m && typeof m.content === 'string' && m.content.trim()) return { texto: m.content.trim(), fontes: [], fonte: 'IA do site' + (modelo === 'searchgpt' ? ' (com busca na internet)' : '') };
+        } catch (e) { if (sinal && sinal.aborted) throw new Error('Cancelado.'); }
+      }
+    }
+    // sem internet: responde com a base do Assistente SSMA
+    const T = D.acharTema(pergunta);
+    if (!T) return { texto: 'Sem internet, eu só consigo responder sobre os temas de segurança da base do Assistente SSMA (' + D.temasConhecidos().slice(0, 12).join(', ') + '…). Conecte-se à internet para pesquisar qualquer assunto, ou use os botões de pesquisa abaixo.', fontes: [], fonte: 'Assistente SSMA (sem internet)' };
+    const li = (a) => a.map((x) => '- ' + (Array.isArray(x) ? x.filter(Boolean).join(': ') : x)).join('\n');
+    return { texto: `## ${T.nome}\n\n**Mensagem principal:** ${T.msg}\n\n### Riscos\n${li([T.risco[1]])}\n\n### O que fazer\n${li(T.passos[1].map((b) => b.filter ? b.filter(Boolean).join(' — ') : b))}\n\n### Dicas\n${li(T.dicas[1])}\n\n### Errado x certo\n${li(T.errado.map((x) => '❌ ' + x))}\n${li(T.certo.map((x) => '✅ ' + x))}`, fontes: [], fonte: 'Assistente SSMA (sem internet)' };
+  };
+
   /* ---------------- gerar apresentação inteira ---------------- */
-  D.iaGerarApresentacao = async (pedido, base, sinal) => {
-    const p = await comReserva(() => gerarOnline(pedido, base, sinal), () => D.assistenteGerar(pedido, base));
+  D.iaGerarApresentacao = async (pedido0, base0, sinal) => {
+    const base = Object.assign({}, base0); const foto = base.fotoRef; delete base.fotoRef;
+    const pedido = foto ? await usarFoto(pedido0, Object.assign(base, { fotoRef: foto }), sinal) : pedido0;
+    delete base.fotoRef; const desc = base._descFoto; delete base._descFoto;
+    const p = await comReserva(() => gerarOnline(pedido, base, sinal), () => D.assistenteGerar(desc ? `${pedido0}. ${desc}` : pedido0, base));
+    if (foto) {
+      p.fotoCapa = foto;
+      const alvoS = p.slides.find((x) => ['foto', 'texto_imagem'].includes(x.formato));
+      if (alvoS) alvoS.foto = foto;
+      else { const k = Math.min(2, p.slides.length); const cheio = p.modo !== 'livre' && p.slides.length >= D.LIMITES.slides - 2; p.slides.splice(k, cheio ? 1 : 0, D.novoSlide('foto', { titulo: p.tema, frase: p.mensagem || '', foto })); }
+      if (p.modo === 'livre' && (!base0.visual || base0.visual === 'auto')) {
+        const cs = await D.coresDaFoto(foto);
+        if (cs) { p.visual = 'personalizado'; p.corPrincipal = cs.principal; p.corAcento = cs.acento; }
+      }
+    }
     p.figura = D.figuraDoTema([pedido, p.tema, p.objetivo].join(' '));
     D.prepararDesenhos(p);
     return p;

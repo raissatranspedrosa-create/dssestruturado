@@ -336,3 +336,18 @@
 @font-face { font-family: 'Poppins'; src: url('../fonts/poppins-latin-800-normal.woff2') format('woff2'); font-weight: 800; }
 @font-face { font-family: 'Pixelify Sans'; src: url('../fonts/pixelify-sans-latin-400-normal.woff2') format('woff2'); font-weight: 400; }
 @font-face { font-family: 'Pixelify Sans'; src: url('../fonts/pixelify-sans-latin-700-normal.woff2') format('woff2'); font-weight: 700; }
+
+/* variações de animação: cada slide entra de um jeito diferente */
+@keyframes dss-desfoca { from { opacity: 0; filter: blur(14px); transform: scale(1.04); } to { opacity: 1; filter: none; transform: none; } }
+@keyframes dss-gira { from { opacity: 0; transform: rotate(-6deg) translateY(40px); } to { opacity: 1; transform: none; } }
+@keyframes dss-desce { from { opacity: 0; transform: translateY(-40px); } to { opacity: 1; transform: none; } }
+@keyframes dss-abre { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+.slide.anim.av-1 .s-title, .slide.anim.av-1 .capa-title { animation-name: dss-entraEsq; }
+.slide.anim.av-1 .card, .slide.anim.av-1 .passo, .slide.anim.av-1 .kpi, .slide.anim.av-1 .bar-row { animation-name: dss-entraDir; }
+.slide.anim.av-2 .s-title, .slide.anim.av-2 .capa-title { animation-name: dss-desfoca; }
+.slide.anim.av-2 .card, .slide.anim.av-2 .passo, .slide.anim.av-2 .kpi, .slide.anim.av-2 .bar-row { animation-name: dss-pop; }
+.slide.anim.av-3 .s-title, .slide.anim.av-3 .capa-title { animation-name: dss-abre; }
+.slide.anim.av-3 .card, .slide.anim.av-3 .passo, .slide.anim.av-3 .kpi, .slide.anim.av-3 .bar-row { animation-name: dss-gira; }
+.slide.anim.av-4 .s-title, .slide.anim.av-4 .capa-title { animation-name: dss-desce; }
+.slide.anim.av-4 .card, .slide.anim.av-4 .passo, .slide.anim.av-4 .kpi, .slide.anim.av-4 .bar-row { animation-name: dss-desfoca; }
+.slide.anim.av-2 .foto-bg img, .slide.anim.av-4 .foto-bg img { animation-name: dss-desfoca; animation-duration: 1.4s; }

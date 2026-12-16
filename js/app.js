@@ -172,6 +172,8 @@
       if (telaAtual === 'animacao') return await telaAnimacao();
       if (telaAtual === 'anim') return await telaAnimEditor(id);
       if (telaAtual === 'reels') return await telaReels(id);
+      if (telaAtual === 'fotos') return await telaFotos();
+      if (telaAtual === 'pesquisa') return telaPesquisa();
       return await telaInicio(id);
     } catch (e) {
       console.error(e);
@@ -180,7 +182,7 @@
   }
   async function projetoOuErro(id) {
     const p = id && (await Store.pegar(id));
-    if (!p || p.kind === 'anim') {
+    if (!p || p.kind === 'anim' || p.kind === 'foto') {
       app.innerHTML = `<div class="pagina"><div class="painel"><h2>DSS não encontrada</h2><p>Este projeto não está salvo neste navegador. Se você tem o arquivo <b>.json</b>, use “Abrir projeto”.</p><a class="btn" href="#/galeria">Ver meus projetos</a></div></div>`;
       return null;
     }
@@ -206,6 +208,8 @@
       return `<div class="f up"><span>${rot}</span><div class="up-row">${v ? `<img class="up-mini" src="${v}" alt="">` : '<div class="up-mini vazio">sem arquivo</div>'}
 <label class="btn sec pq">Enviar…<input type="file" hidden accept="${o.accept || 'image/*'}" data-up="${b}" data-kind="${o.kind || 'foto'}"></label>
 ${o.kind === 'foto' ? `<button class="btn pq" data-act="ia-imagem" data-b="${b}" type="button">✨ Gerar com IA</button>` : ''}
+${o.kind !== 'logo' ? `<button class="btn sec pq" data-act="galeria-img" data-b="${b}" type="button">🖼️ Galeria</button>` : ''}
+${v && /^data:image/.test(v) ? `<button class="btn sec pq" data-act="editar-img" data-b="${b}" type="button">✏️ Editar</button>` : ''}
 ${v ? `<button class="btn link pq" data-act="rm-img" data-b="${b}">Remover</button>` : ''}</div>${o.dica ? `<small>${o.dica}</small>` : ''}</div>`;
     }
   };
@@ -389,7 +393,7 @@ ${F.inp('Modelo de imagem (opcional, vazio = ' + D.IA_IMAGEM[img].modelo + ')', 
     const baseLivre = base && base.modo === 'livre';
     const v = base && !baseLivre ? D.normalizarProjeto(base) : { semana: { n: '', mes: hoje.getMonth(), ano: hoje.getFullYear() }, tema: '', tipo: 'comportamental', objetivo: '', mensagem: '', corAcento: '' };
     const vl = baseLivre ? D.normalizarProjeto(base) : D.normalizarProjeto({ modo: 'livre', visual: 'corporativo' });
-    const recentes = (await Store.todos()).filter((x) => x.kind !== 'anim').sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')).slice(0, 3).map(D.normalizarProjeto);
+    const recentes = (await Store.todos()).filter((x) => x.kind !== 'anim' && x.kind !== 'foto').sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')).slice(0, 3).map(D.normalizarProjeto);
     const exemplos = D.EXEMPLOS.map((ex) => D.projetoDeExemplo(ex, { n: '', mes: hoje.getMonth(), ano: hoje.getFullYear() }));
     const iaOk = D.iaPronta();
     const amostra = (k) => D.normalizarProjeto({ modo: 'livre', visual: k, tema: 'Título da apresentação', subtitulo: 'Subtítulo', categoria: 'Apresentação', corPrincipal: '#5B2C83', corAcento: k === 'personalizado' ? '#F59E0B' : '' });
@@ -449,6 +453,8 @@ ${F.inp('Modelo de imagem (opcional, vazio = ' + D.IA_IMAGEM[img].modelo + ')', 
   <h1>Diga o tema. A IA monta a apresentação.</h1>
   <form id="form-ia-gerar">
   <textarea id="ia-pedido" rows="3" placeholder="Ex.: DSS sobre fadiga ao volante para motoristas de carga perigosa, foco em pausas e sinais de sono.&#10;Ex.: Treinamento de 12 slides sobre uso correto de EPI para novos ajudantes."></textarea>
+  <div class="ia-foto"><label class="btn sec pq">📷 Foto de referência (opcional)<input type="file" hidden accept="image/*" id="ia-foto-in"></label><button type="button" class="btn link pq" id="ia-foto-gal">🖼️ Da galeria</button><span id="ia-foto-prev"></span>
+  <small class="dica">Mande uma foto e a IA cria os slides de acordo com ela: o assunto, a capa e até as cores.</small></div>
   <div class="ia-opcoes">
     <div class="seg"><label><input type="radio" name="ia-modo" value="dss" checked><span>DSS</span></label><label><input type="radio" name="ia-modo" value="livre"><span>Apresentação livre</span></label><label><input type="radio" name="ia-modo" value="video"><span>🎬 Vídeo animado</span></label><label><input type="radio" name="ia-modo" value="reels"><span>📱 Reels</span></label></div>
     <span class="ia-dss">${F.sel('Semana', 'semN', semanaOpcoes, '', { cls: 'mini' })}${F.sel('Mês', 'mes', mesOpcoes, hoje.getMonth(), { cls: 'mini' })}${F.inp('Ano', 'ano', hoje.getFullYear(), { type: 'number', cls: 'mini' })}${F.sel('Tipo', 'tipo', tipoOpcoes, 'auto', { cls: 'mini' })}</span>
@@ -531,9 +537,15 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
         $('#form-ia-gerar button[type=submit]').textContent = v === 'video' ? '🎬 Gerar vídeo com IA' : '✨ Gerar com IA';
       }
     });
+    let fotoRef = '';
+    const mostrarFoto = () => { $('#ia-foto-prev').innerHTML = fotoRef ? `<img class="up-mini" src="${fotoRef}" alt=""><button type="button" class="btn link pq" id="ia-foto-rm">Remover</button>` : ''; };
+    $('#ia-foto-in').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { fotoRef = await comprimir(f, 1600, 'image/jpeg', 0.88); galeriaAdd(fotoRef, f.name).catch(() => {}); mostrarFoto(); } catch (err) { toast('Não consegui abrir a foto.', 'erro'); } });
+    $('#ia-foto-gal').addEventListener('click', async () => { const src = await escolherDaGaleria('Foto de referência'); if (src) { fotoRef = src; mostrarFoto(); } });
+    fi.addEventListener('click', (e) => { if (e.target.id === 'ia-foto-rm') { fotoRef = ''; mostrarFoto(); } });
     fi.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const pedido = $('#ia-pedido').value.trim();
+      const pedido0 = $('#ia-pedido').value.trim();
+      const pedido = pedido0 || (fotoRef ? 'Apresentação de segurança sobre o que aparece na foto' : '');
       if (pedido.length < 4) { toast('Descreva o tema que você quer.', 'erro'); return; }
       if (iaFaltaChave(fi)) return;
       const g = (k) => $(`[data-b="${k}"]`, fi).value.trim();
@@ -542,7 +554,10 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
       if (modo === 'video') {
         const ocv = ocupado('A IA está criando as cenas do vídeo…');
         try {
-          const r = await D.iaGerarCenas(pedido, ocv.sinal, dur);
+          let ped = pedido;
+          if (fotoRef) { const desc = await D.iaDescreverFoto(fotoRef, ocv.sinal); if (desc) ped += `\nA foto enviada mostra: ${desc}`; }
+          const r = await D.iaGerarCenas(ped, ocv.sinal, dur);
+          if (fotoRef) r.cenas.splice(1, 0, D.novaCena('ilustracao', { titulo: r.tema, texto: '', imagem: fotoRef, duracao: 4 }));
           const an = D.normalizarAnim({ tema: r.tema, cenas: r.cenas, logo: padroes.logo, figura: r.figura });
           if (dur) D.ajustarDuracaoAnim(an, dur);
           await Store.gravar(an);
@@ -552,8 +567,8 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
         return;
       }
       const baseP = modo === 'livre'
-        ? { modo: 'livre', visual: g('visual'), qtd: g('qtd'), logo: padroes.logo, contato: Object.assign({}, padroes.contato, { setor: '' }) }
-        : { modo: 'dss', tipo: g('tipo'), qtd: g('qtd'), semana: { n: g('semN'), mes: g('mes'), ano: g('ano') }, logo: padroes.logo, contato: padroes.contato };
+        ? { modo: 'livre', visual: g('visual'), qtd: g('qtd'), logo: padroes.logo, contato: Object.assign({}, padroes.contato, { setor: '' }), fotoRef }
+        : { modo: 'dss', tipo: g('tipo'), qtd: g('qtd'), semana: { n: g('semN'), mes: g('mes'), ano: g('ano') }, logo: padroes.logo, contato: padroes.contato, fotoRef };
       const oc = ocupado(modo === 'livre' ? 'A IA está montando a apresentação…' : 'A IA está escrevendo a DSS…');
       try {
         if (dur && !baseP.qtd) baseP.qtd = Math.max(2, Math.min(modo === 'livre' ? 40 : D.LIMITES.slides - 2, Math.round(dur / 22)));
@@ -634,7 +649,7 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
 
   /* ================= TELA: GALERIA (meus projetos) ================= */
   async function telaGaleria() {
-    const todos = (await Store.todos()).filter((x) => x.kind !== 'anim').map(D.normalizarProjeto);
+    const todos = (await Store.todos()).filter((x) => x.kind !== 'anim' && x.kind !== 'foto').map(D.normalizarProjeto);
     app.innerHTML = `<div class="pagina"><section class="painel">
 <div class="painel-top"><h2>Meus projetos</h2><div class="acoes"><a class="btn" href="#/">+ Nova DSS</a>
 <label class="btn sec">Abrir projeto (.json)<input type="file" hidden accept=".json,application/json" data-importar="1"></label></div></div>
@@ -1122,6 +1137,8 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
         case 'del-tipo': s.tipos.splice(j, 1); s.filiais.forEach((f) => f.qtds.splice(j, 1)); redesenharTudo(); return;
         case 'add-filial': s.filiais.push({ nome: '', qtds: s.tipos.map(() => '') }); redesenharTudo(); return;
         case 'del-filial': s.filiais.splice(j, 1); redesenharTudo(); return;
+        case 'galeria-img': { const src = await escolherDaGaleria(); if (src) { const [o, k] = alvo(b.dataset.b); o[k] = src; redesenharTudo(); } return; }
+        case 'editar-img': { const [o, k] = alvo(b.dataset.b); const n = await editarImagem(o[k]); if (n) { o[k] = n; if (b.dataset.b === 'proj:logo') salvarPadroes(p); redesenharTudo(); } return; }
         case 'rm-img': { const [o, k] = alvo(b.dataset.b); o[k] = ''; if (b.dataset.b === 'proj:logo') salvarPadroes(p); redesenharTudo(); return; }
         case 'cor-padrao': p.corAcento = ''; redesenharTudo(); return;
         case 'ia-imagem': {
@@ -1210,6 +1227,7 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
         o[k] = await comprimir(file, 2200, file.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.92);
       } else {
         o[k] = await comprimir(file, 1920, 'image/jpeg', 0.85);
+        galeriaAdd(o[k], nome).catch(() => {});
       }
       redesenharTudo();
     } catch (e) {
@@ -1224,9 +1242,12 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
   function animar(el) {
     const sl = el && el.querySelector('.slide');
     if (!sl) return;
-    sl.classList.remove('anim');
+    sl.classList.remove('anim', 'av-0', 'av-1', 'av-2', 'av-3', 'av-4');
     void sl.offsetWidth; // reinicia a animação
-    sl.classList.add('anim');
+    // cada vez o slide entra de um jeito diferente (nunca igual ao anterior)
+    let v; do { v = Math.floor(Math.random() * 5); } while (v === animar.ultima);
+    animar.ultima = v;
+    sl.classList.add('anim', 'av-' + v);
   }
   async function telaApresentar(idq) {
     const [id, q] = String(idq || '').split('?');
@@ -1293,6 +1314,62 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
 
   /* ================= TELA: ANIMAÇÕES (lista e criação) ================= */
   const mmss = (t) => { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+  /* ================= PESQUISA ================= */
+  const pq = { hist: [] };
+  function mdSimples(t) {
+    let h = esc(t);
+    h = h.replace(/^### (.*)$/gm, '<h4>$1</h4>').replace(/^## (.*)$/gm, '<h3>$1</h3>').replace(/^# (.*)$/gm, '<h3>$1</h3>');
+    h = h.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*/g, '$1<i>$2</i>');
+    h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    h = h.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+    h = h.replace(/^(?:- |\* |\d+\. )(.*)$/gm, '<li>$1</li>').replace(/(<li>.*<\/li>\n?)+/g, (m) => '<ul>' + m + '</ul>');
+    return h.split(/\n{2,}/).map((b) => /^<(h3|h4|ul)/.test(b) ? b : '<p>' + b.replace(/\n/g, '<br>') + '</p>').join('');
+  }
+  function telaPesquisa() {
+    app.innerHTML = `<div class="pagina"><section class="ia-box pesq-topo"><div class="eyebrow">🔎 Pesquisa</div><h1>Pergunte qualquer coisa.</h1>
+<p class="sub-claro">Normas, procedimentos, estatísticas, ideias para DSS… A IA pesquisa e responde. Depois, dá para transformar a resposta em apresentação com um clique.</p></section>
+<section class="painel pesq"><div id="pq-conversa" class="pq-conversa">${pq.hist.length ? '' : `<div class="pq-sugestoes">${['O que a NR-20 exige no carregamento de combustíveis?', 'Quais as principais causas de acidentes com caminhão-tanque?', 'Como fazer uma boa análise de quase-acidente?', 'Ideias de DSS para dezembro'].map((t) => `<button type="button" class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>`}</div>
+<form id="pq-form" class="pq-form"><textarea id="pq-txt" rows="2" placeholder="Digite sua pergunta… (Enter envia, Shift+Enter quebra linha)"></textarea><button class="btn" type="submit">Perguntar</button></form>
+<div class="pq-externos" id="pq-ext"></div>
+<small class="dica">Usa a IA escolhida em “✨ IA”. Com a “IA do site”: grátis e sem chave. Com o Google Gemini (chave grátis), a resposta vem com busca no Google e fontes. Confira sempre as informações importantes na fonte oficial.</small></section></div>`;
+    const conv = $('#pq-conversa');
+    const desenhar = () => {
+      if (!pq.hist.length) return;
+      conv.innerHTML = pq.hist.map((m, k) => m.role === 'user' ? `<div class="pq-msg eu">${esc(m.content)}</div>` : `<div class="pq-msg ia">${mdSimples(m.content)}${m.fontes && m.fontes.length ? `<div class="pq-fontes"><b>Fontes:</b> ${m.fontes.map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo || f.url)}</a>`).join(' · ')}</div>` : ''}<div class="pq-rodape"><small>${esc(m.fonte || '')}</small><button type="button" class="btn link pq" data-copiar="${k}">Copiar</button><button type="button" class="btn sec pq" data-virar="${k}">✨ Virar DSS</button><button type="button" class="btn sec pq" data-virar-livre="${k}">Virar apresentação</button></div></div>`).join('');
+      conv.scrollTop = conv.scrollHeight;
+    };
+    const externos = (q) => { const u = encodeURIComponent(q); $('#pq-ext').innerHTML = q ? `<span>Pesquisar também em:</span><a href="https://www.perplexity.ai/search?q=${u}" target="_blank" rel="noopener">Perplexity</a><a href="https://chatgpt.com/?q=${u}" target="_blank" rel="noopener">ChatGPT</a><a href="https://www.google.com/search?q=${u}&udm=50" target="_blank" rel="noopener">Google (Modo IA)</a><a href="https://scholar.google.com/scholar?q=${u}" target="_blank" rel="noopener">Google Acadêmico</a>` : ''; };
+    desenhar();
+    const enviar = async (q) => {
+      if (!q.trim()) return;
+      pq.hist.push({ role: 'user', content: q.trim() }); desenhar(); externos(q.trim());
+      conv.insertAdjacentHTML('beforeend', '<div class="pq-msg ia pensando"><span class="giro"></span> Pesquisando…</div>'); conv.scrollTop = conv.scrollHeight;
+      $('#pq-txt').value = '';
+      try {
+        const r = await D.iaPesquisar(q.trim(), pq.hist.slice(0, -1).map((m) => ({ role: m.role, content: m.content })));
+        pq.hist.push({ role: 'assistant', content: r.texto, fontes: r.fontes, fonte: r.fonte });
+      } catch (e) { pq.hist.push({ role: 'assistant', content: 'Não consegui responder agora: ' + (e.message || 'erro') + '. Tente de novo ou use os botões de pesquisa abaixo.', fonte: '' }); }
+      desenhar();
+    };
+    $('#pq-form').addEventListener('submit', (e) => { e.preventDefault(); enviar($('#pq-txt').value); });
+    $('#pq-txt').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar($('#pq-txt').value); } });
+    app.onclick = async (e) => {
+      const sg = e.target.closest('[data-sug]'); if (sg) { enviar(sg.dataset.sug); return; }
+      const cp = e.target.closest('[data-copiar]'); if (cp) { try { await navigator.clipboard.writeText(pq.hist[+cp.dataset.copiar].content); toast('Resposta copiada.'); } catch (err) { toast('Não consegui copiar.', 'erro'); } return; }
+      const vr = e.target.closest('[data-virar],[data-virar-livre]'); if (!vr) return;
+      const k = +(vr.dataset.virar || vr.dataset.virarLivre); const livre = vr.dataset.virarLivre != null;
+      const perg = (pq.hist[k - 1] || {}).content || '';
+      const ped = `${perg}\n\nUse estas informações pesquisadas:\n${pq.hist[k].content.slice(0, 4000)}`;
+      const oc = ocupado(livre ? 'Montando a apresentação…' : 'Montando a DSS…');
+      try {
+        const hoje = new Date();
+        const base = livre ? { modo: 'livre', visual: 'auto', logo: padroes.logo, contato: Object.assign({}, padroes.contato, { setor: '' }) } : { modo: 'dss', tipo: 'auto', semana: { n: '', mes: hoje.getMonth(), ano: hoje.getFullYear() }, logo: padroes.logo, contato: padroes.contato };
+        const p = await D.iaGerarApresentacao(ped, base, oc.sinal);
+        await Store.gravar(p); location.hash = '#/editar/' + p.id;
+      } catch (err) { erroIA(err); } finally { oc.fim(); }
+    };
+  }
+
   /* ================= REELS (vídeo vertical da SSMA) ================= */
   const REELS_DUR = { 15: '15 segundos', 20: '20 segundos', 30: '30 segundos (padrão)', 45: '45 segundos', 60: '60 segundos' };
   const rl = { roteiro: null, fotos: [] };
@@ -1421,7 +1498,7 @@ ${r.cenas.map((c, k) => { const ini = t; t += Math.max(1, +c.duracao || 0); retu
   async function telaAnimacao() {
     const todos = await Store.todos();
     const anims = todos.filter((x) => x.kind === 'anim').map(D.normalizarAnim).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
-    const dss = todos.filter((x) => x.kind !== 'anim').map(D.normalizarProjeto).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
+    const dss = todos.filter((x) => x.kind !== 'anim' && x.kind !== 'foto').map(D.normalizarProjeto).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
     const exemplo = D.novaAnimacao('Direção defensiva na chuva', 'Na chuva, quem chega primeiro é quem chega.', '');
     await D.prepararAnim(exemplo);
     app.innerHTML = `<div class="pagina">
@@ -1563,7 +1640,7 @@ ${anims.length ? `<div class="galeria">${anims.map((a) => `<div class="gcard" da
     return `${F.sel(pre === 'a' ? 'Fundo de todas as cenas' : 'Fundo desta cena', pre + ':fundoTipo', tipos, o.fundoTipo || (pre === 'a' ? 'estilo' : 'herdar'), { rr: 1 })}
 ${o.fundoTipo === 'cor' ? `<div class="f"><span>Cor do fundo</span><div class="cor-row"><input type="color" data-b="${pre}:fundoCor" value="${esc(o.fundoCor || '#0F345A')}"></div></div>` : ''}
 ${o.fundoTipo === 'imagem' ? `<div class="f up"><div class="up-row">${o.fundoImg ? `<img class="up-mini" src="${o.fundoImg}" alt="">` : '<div class="up-mini vazio">sem imagem</div>'}
-<label class="btn sec pq">Enviar imagem…<input type="file" hidden accept="image/*" data-fundo-img="${pre}"></label></div>
+<label class="btn sec pq">Enviar imagem…<input type="file" hidden accept="image/*" data-fundo-img="${pre}"></label><button class="btn sec pq" data-act="gal-fundo" data-alvo="${pre}" type="button">🖼️ Galeria</button>${o.fundoImg ? `<button class="btn sec pq" data-act="edit-fundo" data-alvo="${pre}" type="button">✏️ Editar</button>` : ''}</div>
 <label class="f"><span>Escurecer a imagem (para o texto aparecer)</span><input type="range" min="0" max="0.85" step="0.05" data-b="${pre}:fundoEscuro" value="${esc(o.fundoEscuro == null ? 0.35 : o.fundoEscuro)}"></label></div>` : ''}`;
   }
   function linksImagens(tema) {
@@ -1579,12 +1656,12 @@ ${o.fundoTipo === 'imagem' ? `<div class="f up"><div class="up-row">${o.fundoImg
   function htmlCamadas(c) {
     const ls = c.camadas || [];
     return `<h3 class="cam-tit">🖼️ Imagens e ícones na cena</h3>
-<div class="acoes"><label class="btn pq">+ Imagem<input type="file" hidden accept="image/*" multiple data-camada-add="1"></label>
+<div class="acoes"><label class="btn pq">+ Imagem<input type="file" hidden accept="image/*" multiple data-camada-add="1"></label><button class="btn sec pq" data-act="gal-camada" type="button">🖼️ Galeria</button>
 <select id="an-icone-add">${Object.entries(D.ICONE_NOMES).filter(([k]) => k).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select><button class="btn sec pq" data-act="add-icone" type="button">+ Ícone</button></div>
 ${ls.length ? `<small class="dica">Arraste no vídeo para mudar de lugar. Pause antes (⏸).</small>` : ''}
 ${ls.map((l, k) => `<div class="camada${an.cam === k ? ' sel' : ''}" data-cam="${k}"><div class="camada-top">${l.icone ? `<span class="up-mini icone-mini">${D.icon(l.icone)}</span>` : `<img class="up-mini" src="${l.img}" alt="">`}
 <b>${l.icone ? esc(D.ICONE_NOMES[l.icone] || l.icone) : 'Imagem ' + (k + 1)}</b>
-<span class="sl-acts"><button data-act="cam-frente" data-i="${k}" title="Trazer para frente" type="button">⤒</button><button data-act="cam-del" data-i="${k}" title="Excluir" type="button">✕</button></span></div>
+<span class="sl-acts">${l.icone ? '' : `<button data-act="edit-camada" data-i="${k}" title="Editar imagem (filtros, remover fundo)" type="button">✏️</button>`}<button data-act="cam-frente" data-i="${k}" title="Trazer para frente" type="button">⤒</button><button data-act="cam-del" data-i="${k}" title="Excluir" type="button">✕</button></span></div>
 <label class="f"><span>Tamanho</span><input type="range" min="0.05" max="1.2" step="0.01" data-b="l:${k}:w" value="${esc(l.w)}"></label>
 <label class="f"><span>Girar</span><input type="range" min="-45" max="45" step="1" data-b="l:${k}:rot" value="${esc(l.rot || 0)}"></label>
 <div class="linha2">${F.sel('Entrada', `l:${k}:entrada`, ENTRADAS, l.entrada || 'pop')}${F.sel('Movimento', `l:${k}:mov`, MOVS, l.mov || '')}</div>
@@ -1604,7 +1681,7 @@ ${l.icone ? `<div class="f"><span>Cor do ícone</span><div class="cor-row"><inpu
 ${F.sel('Modelo da cena', 'c:modelo', M, c.modelo, { rr: 1 })}${md && md.dica ? `<small class="dica">${esc(md.dica)}</small>` : ''}
 ${md.campos.includes('imagem') ? `<div class="f up"><span>Desenho da cena</span><div class="up-row">${c.imagem ? `<img class="up-mini" src="${c.imagem}" alt="">` : `<div class="up-mini vazio">${c._desenhando ? 'desenhando…' : 'figura do site'}</div>`}
 <button class="btn pq" data-act="desenhar" type="button">✨ ${c.imagem ? 'Desenhar outro' : 'Desenhar com IA'}</button>
-<label class="btn sec pq">Enviar imagem<input type="file" hidden accept="image/*" data-img-cena="1"></label>${c.imagem ? '<button class="btn link pq" data-act="rm-img-cena" type="button">Remover</button>' : ''}</div></div>
+<label class="btn sec pq">Enviar imagem<input type="file" hidden accept="image/*" data-img-cena="1"></label><button class="btn sec pq" data-act="gal-cena" type="button">🖼️ Galeria</button>${c.imagem ? '<button class="btn sec pq" data-act="edit-cena" type="button">✏️ Editar</button><button class="btn link pq" data-act="rm-img-cena" type="button">Remover</button>' : ''}</div></div>
 ${F.area('O que desenhar', 'c:descImagem', c.descImagem, { rows: 2, ph: 'Ex.: cachorro latindo no portão de um cliente' })}
 ${F.sel('Figura do site (quando não houver desenho)', 'c:figura', Object.assign({ '': 'A mesma do tema' }, D.FIGURAS_NOMES), c.figura || '')}` : ''}
 ${md.campos.includes('numero') ? F.inp('Número', 'c:numero', c.numero, { ph: 'Ex.: 30', attr: 'inputmode="decimal" maxlength="12"' }) : ''}
@@ -1628,6 +1705,8 @@ ${F.sel('Figura do tema (abertura, encerramento e cenas sem desenho)', 'a:figura
 ${F.sel('Duração total', 'a:duracaoAlvo', Object.assign({ '': `Atual: ${mmss(totalAn())}` }, D.DURACOES), '', { cls: 'dur-sel' })}
 <div class="f up"><span>Música (opcional)</span><div class="up-row">${a.musica ? `<span class="musica-nome">♪ ${esc(a.musicaNome || 'música')}</span>` : '<span class="up-mini vazio" style="width:auto;padding:0 10px">sem música</span>'}
 <label class="btn sec pq">Enviar…<input type="file" hidden accept="audio/*" data-musica="1"></label>${a.musica ? '<button class="btn link pq" data-act="rm-musica">Remover</button>' : ''}</div>
+<div class="acoes" style="margin-top:8px"><select id="an-musica-pronta">${Object.entries(D.MUSICAS).map(([k, m]) => `<option value="${k}">🎵 ${esc(m.nome)}</option>`).join('')}</select><button class="btn sec pq" data-act="musica-pronta" type="button">Usar música pronta</button></div>
+${LINKS_MUSICA}
 ${a.musica ? `<label class="f"><span>Volume</span><input type="range" min="0" max="1" step="0.05" data-b="a:volume" value="${esc(a.volume)}"></label>` : '<small>MP3 ou outro áudio seu, com direito de uso. Toca em volta e some no final.</small>'}</div>
 <h3>Cenas <small class="c-cinza">${a.cenas.length} cenas · ${mmss(totalAn())}</small></h3>
 <div class="sl-lista">${lista}</div>
@@ -1816,6 +1895,18 @@ ${campos}</div>`;
         case 'del': if (a.cenas.length > 1 && confirm(`Excluir a cena ${i + 1}?`)) { a.cenas.splice(i, 1); an.sel = Math.min(an.sel, a.cenas.length - 1); an.t = Math.min(an.t, totalAn()); mudouAn(true); } return;
         case 'add': if (a.cenas.length < D.LIMITE_CENAS) { const m = $('#an-add').value; a.cenas.splice(an.sel + 1, 0, D.novaCena(m)); an.sel += 1; await D.prepararAnim(a); mudouAn(true); irParaCena(an.sel); } return;
         case 'cor-padrao': a.cor = '#FF5800'; await D.prepararAnim(a); mudouAn(true); return;
+        case 'gal-cena': { const src = await escolherDaGaleria(); if (src) { const c = a.cenas[an.sel]; c.imagem = src; c.semDesenho = false; await D.prepararAnim(a); mudouAn(true); } return; }
+        case 'edit-cena': { const c = a.cenas[an.sel]; const n = await editarImagem(c.imagem); if (n) { c.imagem = n; await D.prepararAnim(a); mudouAn(true); } return; }
+        case 'gal-fundo': { const src = await escolherDaGaleria('Imagem de fundo'); if (src) { const o = b.dataset.alvo === 'a' ? a : a.cenas[an.sel]; o.fundoImg = src; await D.prepararAnim(a); mudouAn(true); } return; }
+        case 'edit-fundo': { const o = b.dataset.alvo === 'a' ? a : a.cenas[an.sel]; const n = await editarImagem(o.fundoImg); if (n) { o.fundoImg = n; await D.prepararAnim(a); mudouAn(true); } return; }
+        case 'gal-camada': { const src = await escolherDaGaleria('Imagem para a cena'); if (src) { const c = a.cenas[an.sel]; c.camadas = c.camadas || []; c.camadas.push({ img: src, x: 0.5, y: a.formato === 'vertical' ? 0.66 : 0.55, w: a.formato === 'vertical' ? 0.6 : 0.36, rot: 0, entrada: 'pop', mov: '' }); an.cam = c.camadas.length - 1; await D.prepararAnim(a); mudouAn(true); irParaCena(an.sel); } return; }
+        case 'edit-camada': { const l = a.cenas[an.sel].camadas[i]; const n = await editarImagem(l.img); if (n) { l.img = n; await D.prepararAnim(a); mudouAn(true); } return; }
+        case 'musica-pronta': {
+          const id = $('#an-musica-pronta').value; const oc = ocupado('Compondo a música…');
+          try { const m = await D.gerarMusica(id); a.musica = m.url; a.musicaNome = m.nome; prepararAudio(); mudouAn(true); toast('Música adicionada. Aperte ▶ Play para ouvir.'); }
+          catch (err) { toast('Não consegui criar a música neste navegador.', 'erro'); } finally { oc.fim(); }
+          return;
+        }
         case 'add-icone': { const c = a.cenas[an.sel]; c.camadas = c.camadas || []; c.camadas.push({ icone: $('#an-icone-add').value, cor: a.cor || '#FF5800', x: 0.75, y: 0.3, w: 0.22, rot: 0, entrada: 'pop', mov: '' }); an.cam = c.camadas.length - 1; await D.prepararAnim(a); mudouAn(true); return; }
         case 'cam-del': { const c = a.cenas[an.sel]; c.camadas.splice(i, 1); an.cam = -1; mudouAn(true); return; }
         case 'cam-frente': { const c = a.cenas[an.sel]; const [l] = c.camadas.splice(i, 1); c.camadas.push(l); an.cam = c.camadas.length - 1; mudouAn(true); return; }
@@ -1982,5 +2073,291 @@ ${campos}</div>`;
     await carregarPadroes();
     rota();
   })();
+
+  /* =====================================================================
+     GALERIA DE FOTOS, EDITOR DE IMAGEM (filtros, remover fundo) e MÚSICAS
+     ===================================================================== */
+  async function galeriaTodas() {
+    return (await Store.todos()).filter((x) => x.kind === 'foto').sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''));
+  }
+  async function galeriaAdd(img, nome) {
+    const todas = await galeriaTodas();
+    if (todas.some((f) => f.img === img)) return;
+    await Store.gravar({ kind: 'foto', id: D.uid('foto'), img, nome: nome || 'imagem', criadoEm: new Date().toISOString() });
+  }
+  D.galeriaAdd = galeriaAdd;
+  const ehFoto = (x) => x.kind === 'foto';
+
+  /* --- escolher uma foto da galeria (janela) --- */
+  async function escolherDaGaleria(titulo) {
+    const fotos = await galeriaTodas();
+    return new Promise((res) => {
+      const el = document.createElement('div');
+      el.className = 'ocupado';
+      const grade = (lista) => lista.length ? lista.map((f) => `<button type="button" class="gal-item" data-gid="${esc(f.id)}"><img src="${f.img}" alt="${esc(f.nome)}"></button>`).join('') : '<div class="vazio">A galeria está vazia. Envie fotos do computador.</div>';
+      el.innerHTML = `<div class="ocupado-box gal-box"><div class="gal-cab"><b>${esc(titulo || 'Escolher da galeria')}</b><button type="button" class="btn link pq" data-gal="fechar">✕ Fechar</button></div>
+<div class="gal-grade">${grade(fotos)}</div>
+<div class="acoes"><label class="btn sec pq">Enviar do computador…<input type="file" hidden accept="image/*" multiple data-gal-up="1"></label><a class="btn link pq" href="#/fotos" data-gal="ir">Abrir a galeria completa</a></div></div>`;
+      const fim = (v) => { el.remove(); res(v); };
+      el.addEventListener('click', (e) => {
+        if (e.target === el) return fim(null);
+        const g = e.target.closest('[data-gid]'); if (g) { const f = fotos.find((x) => x.id === g.dataset.gid); return fim(f ? f.img : null); }
+        const b = e.target.closest('[data-gal]'); if (b) { if (b.dataset.gal === 'ir') { el.remove(); res(null); return; } fim(null); }
+      });
+      el.addEventListener('change', async (e) => {
+        if (!e.target.dataset.galUp) return;
+        const fs = Array.from(e.target.files || []); let ultima = null;
+        for (const f of fs) { try { ultima = await comprimir(f, 1920, f.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.88); await galeriaAdd(ultima, f.name); } catch (err) { toast('Não consegui abrir ' + f.name, 'erro'); } }
+        if (fs.length === 1 && ultima) return fim(ultima);
+        const novas = await galeriaTodas(); fotos.splice(0, fotos.length, ...novas); $('.gal-grade', el).innerHTML = grade(fotos);
+      });
+      document.body.appendChild(el);
+    });
+  }
+  D.escolherDaGaleria = escolherDaGaleria;
+
+  /* --- remover fundo liso (sem internet): tira a cor da borda e as parecidas ligadas a ela --- */
+  function removerFundoLiso(canvas, tol) {
+    const w = canvas.width, h = canvas.height, g = canvas.getContext('2d');
+    const d = g.getImageData(0, 0, w, h), px = d.data;
+    // cor de referência: mediana das bordas
+    const rs = [], gs = [], bs = [];
+    const amostra = (x, y) => { const i = (y * w + x) * 4; rs.push(px[i]); gs.push(px[i + 1]); bs.push(px[i + 2]); };
+    for (let x = 0; x < w; x += 2) { amostra(x, 0); amostra(x, h - 1); }
+    for (let y = 0; y < h; y += 2) { amostra(0, y); amostra(w - 1, y); }
+    const med = (a) => a.sort((p, q) => p - q)[a.length >> 1];
+    const R = med(rs), G = med(gs), B = med(bs);
+    const dist = (i) => { const dr = px[i] - R, dg = px[i + 1] - G, db = px[i + 2] - B; return Math.sqrt(dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11) * 1.7; };
+    const T = tol, T2 = tol * 1.6;
+    const vis = new Uint8Array(w * h), fila = new Int32Array(w * h); let ini = 0, fimq = 0;
+    const push = (p) => { if (!vis[p] && dist(p * 4) < T2) { vis[p] = 1; fila[fimq++] = p; } };
+    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (ini < fimq) {
+      const p = fila[ini++], x = p % w, y = (p / w) | 0, i = p * 4, dd = dist(i);
+      px[i + 3] = dd <= T ? 0 : Math.min(px[i + 3], Math.round(255 * Math.min(1, (dd - T) / (T2 - T))));
+      if (dd > T) continue; // borda suave: não espalha a partir daqui
+      if (x > 0) push(p - 1); if (x < w - 1) push(p + 1); if (y > 0) push(p - w); if (y < h - 1) push(p + w);
+    }
+    g.putImageData(d, 0, 0);
+  }
+  /* --- remover fundo com IA (baixa um modelo grátis na primeira vez, precisa de internet) --- */
+  let rmbg = null;
+  async function removerFundoIA(src, aoProgresso) {
+    if (!rmbg) rmbg = import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1/+esm');
+    const mod = await rmbg;
+    const blob = await (await fetch(src)).blob();
+    const out = await mod.removeBackground(blob, { progress: (k, atual, total) => { if (aoProgresso && total) aoProgresso(Math.round(atual / total * 100)); } });
+    return new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(out); });
+  }
+
+  /* --- editor de imagem: filtros, girar, espelhar, recortar e remover fundo --- */
+  const FILTROS_PRONTOS = {
+    original: { nome: 'Original', v: {} },
+    vivo: { nome: 'Vivo', v: { contraste: 115, saturacao: 140 } },
+    pb: { nome: 'P&B', v: { saturacao: 0, contraste: 115 } },
+    sepia: { nome: 'Sépia', v: { sepia: 80 } },
+    frio: { nome: 'Frio', v: { matiz: 15, saturacao: 110, brilho: 102 } },
+    quente: { nome: 'Quente', v: { sepia: 30, saturacao: 125, brilho: 104 } },
+    suave: { nome: 'Suave', v: { contraste: 88, brilho: 108, saturacao: 90 } },
+    dramatico: { nome: 'Dramático', v: { contraste: 140, brilho: 92, saturacao: 80 } }
+  };
+  const PADRAO_F = { brilho: 100, contraste: 100, saturacao: 100, desfoque: 0, matiz: 0, sepia: 0 };
+  const filtroCss = (f) => `brightness(${f.brilho}%) contrast(${f.contraste}%) saturate(${f.saturacao}%) hue-rotate(${f.matiz}deg) sepia(${f.sepia}%)${+f.desfoque ? ` blur(${f.desfoque}px)` : ''}`;
+  async function editarImagem(src) {
+    if (!src) return null;
+    let base = await carregarImg(src); // imagem de trabalho (muda ao remover fundo)
+    let temAlfa = /^data:image\/png/.test(src);
+    const f = Object.assign({}, PADRAO_F);
+    let giro = 0, espelho = false, corte = 'original', tolerancia = 40;
+    return new Promise((res) => {
+      const el = document.createElement('div');
+      el.className = 'ocupado';
+      el.innerHTML = `<div class="ocupado-box ed-img"><div class="gal-cab"><b>✏️ Editar imagem</b><button type="button" class="btn link pq" data-ei="cancelar">✕</button></div>
+<div class="ei-cols"><div class="ei-prev"><canvas id="ei-cv"></canvas></div>
+<div class="ei-ctrl">
+<div class="ei-presets">${Object.entries(FILTROS_PRONTOS).map(([k, p]) => `<button type="button" class="chip" data-pre="${k}">${esc(p.nome)}</button>`).join('')}</div>
+${[['brilho', 'Brilho', 40, 160], ['contraste', 'Contraste', 40, 180], ['saturacao', 'Saturação', 0, 200], ['matiz', 'Cor (matiz)', -180, 180], ['sepia', 'Sépia', 0, 100], ['desfoque', 'Desfoque', 0, 10]].map(([k, t, mi, ma]) => `<label class="f"><span>${t}</span><input type="range" min="${mi}" max="${ma}" step="1" data-fx="${k}" value="${f[k]}"></label>`).join('')}
+<div class="acoes"><button type="button" class="btn sec pq" data-ei="girar">↻ Girar</button><button type="button" class="btn sec pq" data-ei="espelhar">⇋ Espelhar</button>
+<select data-ei-corte><option value="original">Formato original</option><option value="16:9">Recortar 16:9</option><option value="9:16">Recortar 9:16 (Reels)</option><option value="1:1">Recortar 1:1</option><option value="4:3">Recortar 4:3</option></select></div>
+<div class="ei-fundo"><b>Remover fundo</b>
+<div class="acoes"><button type="button" class="btn pq" data-ei="fundo-ia">✨ Com IA (qualquer foto)</button><button type="button" class="btn sec pq" data-ei="fundo-liso">Fundo liso (rápido)</button></div>
+<label class="f"><span>Tolerância do fundo liso</span><input type="range" min="8" max="110" value="40" data-ei-tol></label>
+<small class="dica">“Com IA” baixa um modelo grátis na primeira vez (precisa de internet) e funciona em fotos com qualquer fundo. “Fundo liso” funciona sem internet, para fundo branco ou de uma cor só.</small></div>
+<label class="chk"><input type="checkbox" data-ei-gal checked> Guardar também na galeria</label>
+<div class="acoes"><button type="button" class="btn" data-ei="ok">✓ Aplicar</button><button type="button" class="btn sec" data-ei="cancelar">Cancelar</button><button type="button" class="btn link pq" data-ei="zerar">Desfazer tudo</button></div>
+</div></div></div>`;
+      document.body.appendChild(el);
+      const cv = $('#ei-cv', el);
+      const original = base;
+      // monta a imagem final (tamanho real) ou a prévia (reduzida)
+      const montar = (max) => {
+        const w0 = base.naturalWidth || base.width, h0 = base.naturalHeight || base.height;
+        let sx = 0, sy = 0, sw = w0, sh = h0;
+        if (corte !== 'original') {
+          const [a, b] = corte.split(':').map(Number); const alvoR = a / b;
+          const rodado = giro % 180 !== 0; const r0 = rodado ? h0 / w0 : w0 / h0;
+          const rr = rodado ? 1 / alvoR : alvoR;
+          if (r0 > alvoR) { sw = rodado ? w0 : h0 * rr; sh = rodado ? w0 / rr : h0; } else { sw = rodado ? h0 * rr : w0; sh = rodado ? h0 : w0 / rr; }
+          sw = Math.min(sw, w0); sh = Math.min(sh, h0); sx = (w0 - sw) / 2; sy = (h0 - sh) / 2;
+        }
+        const k = Math.min(1, max / Math.max(sw, sh));
+        const rod = giro % 180 !== 0;
+        const c = document.createElement('canvas');
+        c.width = Math.round((rod ? sh : sw) * k); c.height = Math.round((rod ? sw : sh) * k);
+        const g = c.getContext('2d');
+        g.filter = filtroCss(f);
+        g.translate(c.width / 2, c.height / 2); g.rotate(giro * Math.PI / 180); if (espelho) g.scale(-1, 1);
+        g.drawImage(base, sx, sy, sw, sh, -sw * k / 2, -sh * k / 2, sw * k, sh * k);
+        return c;
+      };
+      const prev = () => { const c = montar(620); cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); cv.classList.toggle('xadrez', temAlfa); };
+      prev();
+      const sync = () => $$('[data-fx]', el).forEach((i) => { i.value = f[i.dataset.fx]; });
+      el.addEventListener('input', (e) => {
+        if (e.target.dataset.fx) { f[e.target.dataset.fx] = +e.target.value; prev(); }
+        if (e.target.dataset.eiTol != null) tolerancia = +e.target.value;
+      });
+      el.addEventListener('change', (e) => { if (e.target.dataset.eiCorte != null) { corte = e.target.value; prev(); } });
+      el.addEventListener('click', async (e) => {
+        const pr = e.target.closest('[data-pre]');
+        if (pr) { Object.assign(f, PADRAO_F, FILTROS_PRONTOS[pr.dataset.pre].v); sync(); prev(); return; }
+        const b = e.target.closest('[data-ei]'); if (!b) return;
+        const acao = b.dataset.ei;
+        if (acao === 'cancelar') { el.remove(); res(null); return; }
+        if (acao === 'girar') { giro = (giro + 90) % 360; prev(); return; }
+        if (acao === 'espelhar') { espelho = !espelho; prev(); return; }
+        if (acao === 'zerar') { base = original; Object.assign(f, PADRAO_F); giro = 0; espelho = false; corte = 'original'; temAlfa = /^data:image\/png/.test(src); $('[data-ei-corte]', el).value = 'original'; sync(); prev(); return; }
+        if (acao === 'fundo-liso') {
+          const c = document.createElement('canvas'); const k = Math.min(1, 1600 / Math.max(base.naturalWidth || base.width, base.naturalHeight || base.height));
+          c.width = Math.round((base.naturalWidth || base.width) * k); c.height = Math.round((base.naturalHeight || base.height) * k);
+          c.getContext('2d').drawImage(base, 0, 0, c.width, c.height);
+          removerFundoLiso(c, tolerancia); base = c; temAlfa = true; prev(); toast('Fundo removido. Ajuste a tolerância e clique de novo se precisar (use “Desfazer tudo” para voltar).', '', 6000); return;
+        }
+        if (acao === 'fundo-ia') {
+          const oc = ocupado('Removendo o fundo com IA…');
+          try {
+            const c0 = document.createElement('canvas'); c0.width = base.naturalWidth || base.width; c0.height = base.naturalHeight || base.height; c0.getContext('2d').drawImage(base, 0, 0);
+            const out = await removerFundoIA(c0.toDataURL('image/png'), (p) => D.iaProgresso && D.iaProgresso(`Baixando e processando… ${p}%`));
+            base = await carregarImg(out); temAlfa = true; prev(); toast('Fundo removido!');
+          } catch (err) { console.warn(err); toast('Não consegui usar a IA de remover fundo (precisa de internet e de um navegador atualizado). Tente “Fundo liso”.', 'erro', 8000); }
+          finally { oc.fim(); }
+          return;
+        }
+        if (acao === 'ok') {
+          const c = montar(1920);
+          const url = temAlfa ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.9);
+          if ($('[data-ei-gal]', el).checked) galeriaAdd(url, 'editada').catch(() => {});
+          el.remove(); res(url);
+        }
+      });
+    });
+  }
+  D.editarImagem = editarImagem;
+
+  /* --- tela da galeria --- */
+  async function telaFotos() {
+    const fotos = await galeriaTodas();
+    app.innerHTML = `<div class="pagina"><section class="painel">
+<div class="painel-top"><div><h2>🖼️ Galeria de fotos</h2><p class="sub">Suas imagens ficam guardadas neste navegador e aparecem no botão “🖼️ Galeria” dos slides e dos vídeos. Dá para editar filtros e remover o fundo.</p></div>
+<div class="acoes"><label class="btn">+ Enviar fotos<input type="file" hidden accept="image/*" multiple id="gal-up"></label></div></div>
+${linksImagens('')}
+<div class="gal-grade grande">${fotos.length ? fotos.map((f) => `<div class="gal-card" data-gid="${esc(f.id)}"><img src="${f.img}" alt="${esc(f.nome)}">
+<div class="gal-acoes"><button class="btn pq" data-fa="editar">✏️ Editar</button><button class="btn sec pq" data-fa="baixar">Baixar</button><button class="btn link pq perigo" data-fa="apagar">Excluir</button></div></div>`).join('') : '<div class="vazio">Nenhuma foto ainda. Envie do computador ou copie uma imagem e aperte Ctrl + V nesta tela.</div>'}</div>
+</section></div>`;
+    const subir = async (files) => { for (const f of files) { try { await galeriaAdd(await comprimir(f, 1920, f.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.88), f.name); } catch (e) { toast('Não consegui abrir ' + f.name, 'erro'); } } telaFotos(); };
+    $('#gal-up').addEventListener('change', (e) => subir(Array.from(e.target.files || [])));
+    const colar = (e) => { if (telaAtual !== 'fotos') { document.removeEventListener('paste', colar); return; } const fs = Array.from((e.clipboardData && e.clipboardData.items) || []).filter((x) => /^image\//.test(x.type)).map((x) => x.getAsFile()); if (fs.length) { e.preventDefault(); subir(fs); } };
+    document.addEventListener('paste', colar);
+    app.onclick = async (e) => {
+      const b = e.target.closest('[data-fa]'); if (!b) return;
+      const card = b.closest('[data-gid]'); const f = fotos.find((x) => x.id === card.dataset.gid); if (!f) return;
+      if (b.dataset.fa === 'apagar') { if (confirm('Excluir esta foto da galeria? Slides e vídeos que já usam a foto não mudam.')) { await Store.apagar(f.id); telaFotos(); } return; }
+      if (b.dataset.fa === 'baixar') { baixar(`foto_${f.id}.${/^data:image\/png/.test(f.img) ? 'png' : 'jpg'}`, await (await fetch(f.img)).blob()); return; }
+      if (b.dataset.fa === 'editar') { const n = await editarImagem(f.img); if (n) { f.img = n; await Store.gravar(f); telaFotos(); toast('Foto atualizada.'); } }
+    };
+  }
+
+  /* --- músicas prontas, compostas pelo próprio site (livres para usar) --- */
+  D.MUSICAS = {
+    corporativo: { nome: 'Corporativo animado', bpm: 112, tom: 0, menor: false, prog: [0, 4, 5, 3], bateria: 'pop', lead: 'pluck' },
+    calmo: { nome: 'Calmo e inspirador', bpm: 78, tom: 2, menor: false, prog: [5, 3, 0, 4], bateria: 'nenhuma', lead: 'piano' },
+    alerta: { nome: 'Tensão / alerta', bpm: 118, tom: 9, menor: true, prog: [0, 0, 5, 4], bateria: 'tensa', lead: 'pulso' },
+    pixel: { nome: 'Videogame 8-bit', bpm: 140, tom: 0, menor: false, prog: [0, 5, 3, 4], bateria: 'chip', lead: 'chip' },
+    motivacional: { nome: 'Motivacional', bpm: 100, tom: 7, menor: false, prog: [0, 5, 3, 4], bateria: 'palmas', lead: 'piano' },
+    lofi: { nome: 'Lo-fi tranquilo', bpm: 84, tom: 5, menor: false, prog: [1, 4, 0, 5], bateria: 'lofi', lead: 'piano' }
+  };
+  function wav(buf) {
+    const ch = buf.numberOfChannels, sr = buf.sampleRate, n = buf.length, dados = new DataView(new ArrayBuffer(44 + n * ch * 2));
+    const ws = (o, s) => { for (let i = 0; i < s.length; i++) dados.setUint8(o + i, s.charCodeAt(i)); };
+    ws(0, 'RIFF'); dados.setUint32(4, 36 + n * ch * 2, true); ws(8, 'WAVEfmt '); dados.setUint32(16, 16, true); dados.setUint16(20, 1, true); dados.setUint16(22, ch, true);
+    dados.setUint32(24, sr, true); dados.setUint32(28, sr * ch * 2, true); dados.setUint16(32, ch * 2, true); dados.setUint16(34, 16, true); ws(36, 'data'); dados.setUint32(40, n * ch * 2, true);
+    const cs = []; for (let c = 0; c < ch; c++) cs.push(buf.getChannelData(c));
+    let o = 44; for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const v = Math.max(-1, Math.min(1, cs[c][i])); dados.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7FFF, true); o += 2; }
+    return new Blob([dados], { type: 'audio/wav' });
+  }
+  D.gerarMusica = async function (id) {
+    const M = D.MUSICAS[id] || D.MUSICAS.corporativo;
+    const sr = 22050, bat = 60 / M.bpm, compasso = bat * 4, voltas = M.bpm > 110 ? 4 : 2;
+    const total = compasso * M.prog.length * voltas;
+    const ctx = new OfflineAudioContext(2, Math.ceil(sr * total), sr);
+    const mestre = ctx.createGain(); mestre.gain.value = 0.55;
+    const comp = ctx.createDynamicsCompressor(); mestre.connect(comp); comp.connect(ctx.destination);
+    const escala = M.menor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+    const hz = (semi) => 261.63 * Math.pow(2, (semi + M.tom - 12) / 12);
+    const grau = (g, oit) => escala[((g % 7) + 7) % 7] + 12 * (Math.floor(g / 7) + (oit || 0));
+    let sem = 7; const rnd = () => { sem = (sem * 16807) % 2147483647; return sem / 2147483647; };
+    const nota = (freq, t, dur, tipo, vol, ataque, pan) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(), p = ctx.createStereoPanner();
+      o.type = tipo; o.frequency.value = freq;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + (ataque || 0.01)); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      p.pan.value = pan || 0; o.connect(g); g.connect(p); p.connect(mestre); o.start(t); o.stop(t + dur + 0.05);
+    };
+    let ruidoBuf = ctx.createBuffer(1, sr, sr); { const d = ruidoBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const ruido = (t, dur, vol, freq) => {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = ruidoBuf; f.type = 'highpass'; f.frequency.value = freq || 7000;
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      s.connect(f); f.connect(g); g.connect(mestre); s.start(t); s.stop(t + dur + 0.02);
+    };
+    const bumbo = (t, vol) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.18); g.gain.setValueAtTime(vol || 0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(g); g.connect(mestre); o.start(t); o.stop(t + 0.32); };
+    for (let v = 0; v < voltas; v++) {
+      M.prog.forEach((g0, ci) => {
+        const t0 = (v * M.prog.length + ci) * compasso;
+        const acorde = [grau(g0), grau(g0 + 2), grau(g0 + 4)];
+        // base (pad)
+        acorde.forEach((s, k) => nota(hz(s), t0, compasso * 1.02, M.lead === 'chip' ? 'square' : 'triangle', M.lead === 'chip' ? 0.025 : 0.06, compasso * 0.25, (k - 1) * 0.4));
+        // baixo
+        for (let b = 0; b < 4; b++) if (M.lead !== 'piano' || b % 2 === 0) nota(hz(grau(g0) - 24), t0 + b * bat, bat * (M.lead === 'pulso' ? 0.45 : 0.9), M.lead === 'chip' ? 'square' : 'sine', M.lead === 'chip' ? 0.05 : 0.22, 0.01);
+        if (M.lead === 'pulso') for (let b = 0; b < 8; b++) nota(hz(grau(g0) - 12), t0 + b * bat / 2, bat * 0.4, 'sawtooth', 0.035, 0.005);
+        // melodia / arpejo
+        const passos = M.lead === 'piano' ? 4 : 8;
+        for (let n = 0; n < passos; n++) {
+          if (M.lead === 'piano' && rnd() < 0.25 && n) continue;
+          const g = g0 + [0, 2, 4, 7, 4, 2, 9, 4][(n + v + ci) % 8] + (rnd() < 0.2 ? 1 : 0);
+          const t = t0 + n * compasso / passos;
+          if (M.lead === 'pluck') nota(hz(grau(g, 1)), t, bat * 0.5, 'triangle', 0.08, 0.004, 0.25);
+          else if (M.lead === 'piano') { nota(hz(grau(g, 1)), t, bat * 1.6, 'sine', 0.12, 0.006, -0.15); nota(hz(grau(g, 2)), t, bat * 0.8, 'sine', 0.025, 0.006, -0.15); }
+          else if (M.lead === 'chip') nota(hz(grau(g, 1)), t, bat * 0.42, 'square', 0.045, 0.002, 0.1);
+          else if (M.lead === 'pulso' && n % 2 === 0) nota(hz(grau(g, 1)), t, bat * 0.9, 'triangle', 0.05, 0.02, 0.2);
+        }
+        // bateria
+        for (let b = 0; b < 4; b++) {
+          const t = t0 + b * bat;
+          if (M.bateria === 'pop') { if (b % 2 === 0) bumbo(t); else ruido(t, 0.18, 0.35, 1500); ruido(t, 0.04, 0.12); ruido(t + bat / 2, 0.04, 0.08); }
+          else if (M.bateria === 'palmas') { if (b === 0 || b === 2) bumbo(t, 0.7); if (b % 2) { ruido(t, 0.12, 0.3, 1200); ruido(t + 0.012, 0.1, 0.2, 1200); } }
+          else if (M.bateria === 'tensa') { bumbo(t, 0.8); if (b === 3) ruido(t + bat / 2, 0.3, 0.25, 900); ruido(t + bat / 2, 0.03, 0.08); }
+          else if (M.bateria === 'chip') { if (b % 2 === 0) bumbo(t, 0.5); else ruido(t, 0.08, 0.22, 3000); ruido(t + bat / 2, 0.02, 0.1, 9000); }
+          else if (M.bateria === 'lofi') { if (b === 0 || (b === 2 && rnd() < 0.6)) bumbo(t, 0.55); if (b % 2) ruido(t, 0.16, 0.18, 1800); ruido(t + bat * 0.55, 0.03, 0.05); }
+        }
+      });
+    }
+    const buf = await ctx.startRendering();
+    const blob = wav(buf);
+    return new Promise((r) => { const fr = new FileReader(); fr.onload = () => r({ url: fr.result, nome: M.nome + ' (ANIMADOS, livre)' }); fr.readAsDataURL(blob); });
+  };
+  const LINKS_MUSICA = `<div class="links-img"><span>Mais músicas grátis:</span><a href="https://www.youtube.com/audiolibrary" target="_blank" rel="noopener">Biblioteca de Áudio do YouTube</a><a href="https://pixabay.com/pt/music/" target="_blank" rel="noopener">Pixabay Music</a><a href="https://freemusicarchive.org/" target="_blank" rel="noopener">Free Music Archive</a></div>
+<small class="dica">Baixe a música no site e envie aqui. Não é possível puxar música direto do YouTube: só as da Biblioteca de Áudio têm uso liberado.</small>`;
+
   D._store = Store; // usado nos testes
 })();

@@ -206,3 +206,36 @@ Ao clicar em “🎬 Exportar vídeo”, escolha a qualidade:
 - **2K:** 1440p.
 
 O vídeo é desenhado na resolução escolhida, então não perde nitidez.
+
+## 🖼️ Galeria de fotos e editor de imagem
+
+Menu **🖼️ Fotos**. As imagens ficam guardadas neste navegador e aparecem no botão **🖼️ Galeria** dos slides e dos vídeos. Fotos enviadas nos slides entram na galeria automaticamente.
+
+O botão **✏️ Editar** abre o editor de imagem:
+- **Filtros prontos:** Vivo, P&B, Sépia, Frio, Quente, Suave e Dramático.
+- **Ajustes:** brilho, contraste, saturação, cor, sépia e desfoque.
+- **Girar, espelhar e recortar:** 16:9, 9:16, 1:1 ou 4:3.
+- **Remover fundo:**
+  - *Com IA* funciona em qualquer foto. Baixa um modelo grátis na primeira vez e precisa de internet.
+  - *Fundo liso* funciona sem internet, para fundo branco ou de uma cor só.
+
+## 📷 Slides a partir de uma foto
+
+Na página inicial, use **📷 Foto de referência**. A IA olha a foto e monta os slides de acordo com ela. A foto vai na capa e num slide. Na apresentação livre, as cores do visual saem da própria foto.
+
+Cada slide entra com uma animação diferente, e o site nunca repete a mesma animação em dois slides seguidos.
+
+## 🎵 Músicas prontas
+
+No editor de animação, use **Usar música pronta**. Há 6 estilos: corporativo, calmo, tensão, 8-bit, motivacional e lo-fi. O próprio site compõe a música, então ela é livre para usar.
+
+Para outras músicas grátis, veja a Biblioteca de Áudio do YouTube, o Pixabay Music ou o Free Music Archive. Não dá para puxar música direto do YouTube.
+
+## 🔎 Pesquisa
+
+Menu **🔎 Pesquisa**: um chat para perguntar qualquer coisa.
+- **Com a IA do site:** grátis e sem chave.
+- **Com o Google Gemini (chave grátis):** a pesquisa usa a busca do Google e mostra as fontes.
+- **Sem internet:** responde com a base do Assistente SSMA.
+
+Os botões **Virar DSS** e **Virar apresentação** transformam a resposta em slides. Também há atalhos para pesquisar no Perplexity, no ChatGPT, no Google (Modo IA) e no Google Acadêmico.
