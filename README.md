@@ -1,4 +1,4 @@
-# Gerador de Apresentações · SSMA
+# ANIMADOS · SSMA
 
 Site para montar **DSS (Diálogo de Segurança Semanal)**, **apresentações de qualquer assunto** e **animações em vídeo**, com **IA opcional** que escreve tudo a partir do tema e cria imagens.
 
@@ -181,3 +181,28 @@ Antes de publicar:
 - A fonte Poppins substitui a Myriad Pro.
 
 No editor de animação também dá para trocar o formato (horizontal ou vertical), o estilo e a logo de qualquer vídeo.
+
+## 🎨 Fundo e imagens nos vídeos (como no Canva)
+
+No editor de animação:
+- **Fundo de todas as cenas:** padrão do estilo, uma cor lisa ou uma imagem sua. A imagem pode ser escurecida para o texto aparecer.
+- **Fundo de uma cena:** cada cena pode ter um fundo próprio, ou usar o do vídeo.
+- **Imagens e ícones na cena:** use **+ Imagem**, ou copie uma imagem e aperte **Ctrl + V**. Também dá para usar **+ Ícone**.
+  - Para mudar de lugar, arraste no vídeo.
+  - Ajuste tamanho e giro, e escolha a entrada (surge, sobe, entra pela esquerda, aparece suave) e o movimento (flutuando, pulsando).
+  - Fotos podem ter moldura branca.
+- **Atalhos de busca:** Pexels, Magnific (Freepik), Pinterest e Canva, já com o tema do vídeo.
+  - Pexels é de uso livre.
+  - No Magnific/Freepik grátis, dê crédito ao autor.
+  - No Pinterest e no Canva, confira o direito de uso de cada imagem.
+
+## 🎞️ Qualidade do vídeo
+
+Ao clicar em “🎬 Exportar vídeo”, escolha a qualidade:
+- **Leve:** 720p, para o WhatsApp.
+- **HD:** 720p.
+- **Full HD:** 1080p, recomendado.
+- **Full HD 60:** 1080p com 60 quadros por segundo.
+- **2K:** 1440p.
+
+O vídeo é desenhado na resolução escolhida, então não perde nitidez.

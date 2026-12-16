@@ -66,10 +66,10 @@
 
   D.novaCena = function (modelo, extra) {
     const m = D.MODELOS_CENA[modelo] || D.MODELOS_CENA.icone;
-    return Object.assign({ id: D.uid('c'), modelo, titulo: '', texto: '', numero: '', icone: modelo === 'proibido' ? 'celular' : 'escudo', duracao: m.dur, imagem: '', descImagem: '', figura: '' }, extra || {});
+    return Object.assign({ id: D.uid('c'), modelo, titulo: '', texto: '', numero: '', icone: modelo === 'proibido' ? 'celular' : 'escudo', duracao: m.dur, imagem: '', descImagem: '', figura: '', fundoTipo: 'herdar', fundoCor: '#0F345A', fundoImg: '', fundoEscuro: 0.35, camadas: [] }, extra || {});
   };
   D.normalizarAnim = function (a) {
-    a = Object.assign({ kind: 'anim', id: D.uid('anim'), criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(), tema: '', cor: '#FF5800', cenas: [], musica: '', musicaNome: '', volume: 0.8, logo: '', figura: '', formato: 'horizontal', estilo: 'papel', logoTodas: false, reel: null }, a || {});
+    a = Object.assign({ kind: 'anim', id: D.uid('anim'), criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(), tema: '', cor: '#FF5800', cenas: [], musica: '', musicaNome: '', volume: 0.8, logo: '', figura: '', formato: 'horizontal', estilo: 'papel', logoTodas: false, reel: null, fundoTipo: 'estilo', fundoCor: '#0F345A', fundoImg: '', fundoEscuro: 0.35 }, a || {});
     if (!a.figura) a.figura = D.figuraDoTema(a.tema + ' ' + a.cenas.map((c) => c.titulo).join(' '));
     a.cenas = (a.cenas || []).map((c) => D.novaCena(c.modelo, c));
     return a;
@@ -149,7 +149,12 @@
     const cores = ['#FFFFFF', NAVY, NAVY2, a.cor];
     Object.keys(D.ICONS).forEach((n) => cores.forEach((c) => lista.push(imgIcone(n, c))));
     if (a.logo) lista.push(imgDe(a.logo));
-    a.cenas.forEach((c) => { if (c.imagem) lista.push(imgDe(c.imagem)); });
+    if (a.fundoImg) lista.push(imgDe(a.fundoImg));
+    a.cenas.forEach((c) => {
+      if (c.imagem) lista.push(imgDe(c.imagem));
+      if (c.fundoImg) lista.push(imgDe(c.fundoImg));
+      (c.camadas || []).forEach((l) => { if (l.img) lista.push(imgDe(l.img)); if (l.icone) lista.push(imgIcone(l.icone, l.cor || '#FF5800')); });
+    });
     await Promise.all(lista.map((im) => (im.decode ? im.decode().catch(() => {}) : null)));
     try { await Promise.all(['700 40px Carlito', '400 40px Carlito', '700 40px Poppins', '800 40px Poppins', '400 40px Poppins', '700 40px "Pixelify Sans"'].map((f) => document.fonts.load(f))); } catch (e) { /* ok */ }
   };
@@ -251,8 +256,30 @@
     });
     return yy;
   }
+  /* fundo escolhido pela pessoa (cena > vídeo > estilo) */
+  function fundoEscolhido() {
+    const ce = S.cena || {}, a = S.anim;
+    const src = ce.fundoTipo && ce.fundoTipo !== 'herdar' ? ce : a;
+    const tipo = src.fundoTipo || 'estilo';
+    if (tipo === 'imagem' && src.fundoImg) return { tipo, img: src.fundoImg, escuro: +src.fundoEscuro || 0 };
+    if (tipo === 'cor' && /^#[0-9a-f]{6}$/i.test(src.fundoCor || '')) return { tipo, cor: src.fundoCor };
+    return null;
+  }
+  D.fundoEscolhido = fundoEscolhido;
   function fundo(cor) {
     const c = S.ctx;
+    const fe = fundoEscolhido();
+    if (fe && fe.tipo === 'imagem') {
+      const im = imgDe(fe.img);
+      c.fillStyle = NAVY2; c.fillRect(0, 0, W, H);
+      if (pronta(im)) {
+        const z = 1.06 - 0.06 * clamp(S.lt / S.d), k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * z;
+        c.drawImage(im, (W - im.naturalWidth * k) / 2, (H - im.naturalHeight * k) / 2, im.naturalWidth * k, im.naturalHeight * k);
+      }
+      if (fe.escuro > 0) { c.fillStyle = `rgba(10,37,64,${clamp(fe.escuro)})`; c.fillRect(0, 0, W, H); }
+      return;
+    }
+    if (fe) cor = fe.cor;
     if (S.estilo === 'lousa') cor = '#000000';
     else if (S.estilo === 'caderno') cor = '#FFFFFF';
     c.fillStyle = cor; c.fillRect(0, 0, W, H);
@@ -899,6 +926,37 @@
     }
     g.restore();
   }
+  /* imagens e ícones soltos na cena (como no Canva). Posição em fração da tela. */
+  D.retCamada = function (a, l) {
+    const [w, h] = D.tamanhoAnim(a);
+    const im = l.icone ? null : imgDe(l.img);
+    const lw = clamp(+l.w || 0.3, 0.03, 2) * w;
+    const lh = l.icone ? lw : (pronta(im) ? lw * im.naturalHeight / im.naturalWidth : lw);
+    return { x: (+l.x || 0.5) * w - lw / 2, y: (+l.y || 0.5) * h - lh / 2, w: lw, h: lh };
+  };
+  function camadas(cena) {
+    (cena.camadas || []).forEach((l, k) => {
+      const im = l.icone ? imgIcone(l.icone, l.cor || '#FF5800') : imgDe(l.img);
+      if (!pronta(im)) return;
+      const r = D.retCamada(S.anim, l), ini = +l.ini || 0.2 + k * 0.25;
+      const p = l.entrada === 'nenhuma' ? 1 : prog(ini, 0.45);
+      if (p <= 0) return;
+      const g = S.ctx;
+      let dx = 0, dy = 0, e = 1, al = 1;
+      if (l.entrada === 'desliza') dy = (1 - sai(p)) * (H - r.y + 40);
+      else if (l.entrada === 'esquerda') dx = -(1 - sai(p)) * (r.x + r.w + 40);
+      else if (l.entrada === 'aparece') al = p;
+      else if (l.entrada !== 'nenhuma') e = volta(p);
+      if (l.mov === 'flutuar') dy += Math.sin((S.lt + k) * 2.2) * H * 0.006;
+      if (l.mov === 'pulsar') e *= 1 + Math.sin((S.lt + k) * 4) * 0.035;
+      g.save(); g.globalAlpha = al;
+      g.translate(r.x + r.w / 2 + dx, r.y + r.h / 2 + dy); g.rotate((+l.rot || 0) * Math.PI / 180); g.scale(e, e);
+      if (l.moldura && !l.icone) { g.save(); sombra(g); g.fillStyle = '#FFFFFF'; const m = r.w * 0.035; g.fillRect(-r.w / 2 - m, -r.h / 2 - m, r.w + 2 * m, r.h + 2 * m); g.restore(); }
+      else if (!l.icone) sombra(g);
+      g.drawImage(im, -r.w / 2, -r.h / 2, r.w, r.h);
+      g.restore();
+    });
+  }
   D.desenharAnim = function (ctx, a, t) {
     [W, H] = D.tamanhoAnim(a);
     const est = D.ESTILOS_ANIM[a.estilo] ? a.estilo : 'papel';
@@ -912,12 +970,17 @@
     const cena = cenas[i], d = Math.max(1, +cena.duracao || 0);
     const A = /^#[0-9a-f]{6}$/i.test(a.cor || '') ? a.cor : '#FF5800';
     const filtro = ['pixel', 'lousa', 'caderno'].includes(est);
-    const alvo = filtro ? offscreen(W, H).getContext('2d') : ctx;
-    S = { ctx: alvo, lt: t - acc, d, fi: Math.floor(t * PASSO), A, sobre: D.onAccent(A), anim: a, vert: a.formato === 'vertical', estilo: est, plano: !['papel', 'caderno'].includes(est) };
+    // qualidade: o canvas pode ser maior (Full HD, 2K); o desenho é escalado, sem perder nitidez
+    const K = ctx.canvas && ctx.canvas.width ? ctx.canvas.width / W : 1;
+    const alvo = filtro ? offscreen(Math.round(W * K), Math.round(H * K)).getContext('2d') : ctx;
+    alvo.setTransform(K, 0, 0, K, 0, 0);
+    alvo.imageSmoothingQuality = 'high';
+    S = { ctx: alvo, lt: t - acc, d, fi: Math.floor(t * PASSO), A, sobre: D.onAccent(A), anim: a, vert: a.formato === 'vertical', estilo: est, plano: !['papel', 'caderno'].includes(est), cena };
     alvo.save();
     alvo.clearRect(0, 0, W, H);
     if (est === 'tipografia') cenaTipografia(cena, i);
     else ((S.vert ? CENAS_V : CENAS)[cena.modelo] || (S.vert ? CENAS_V : CENAS).icone)(cena);
+    camadas(cena);
     if (a.logoTodas && cena.modelo !== 'encerramento') placaLogo();
     // transição: folha de papel que entra e sai
     const T = 0.45;
@@ -928,7 +991,7 @@
     alvo.restore();
     if (filtro) {
       const off = telaOff;
-      ctx.save();
+      ctx.save(); ctx.setTransform(K, 0, 0, K, 0, 0);
       if (est === 'pixel') {
         const f = S.vert ? 6 : 5;
         if (!telaPx) telaPx = document.createElement('canvas');
@@ -939,7 +1002,7 @@
       } else if (est === 'lousa') {
         ctx.fillStyle = '#1E3B30'; ctx.fillRect(0, 0, W, H);
         ctx.globalAlpha = 0.18; ctx.globalCompositeOperation = 'screen'; ctx.drawImage(pegaTextura(), 0, 0, W, H);
-        ctx.globalAlpha = 0.96; ctx.filter = 'grayscale(1) brightness(1.45) contrast(1.15)'; ctx.drawImage(off, 0, 0); ctx.filter = 'none';
+        ctx.globalAlpha = 0.96; ctx.filter = 'grayscale(1) brightness(1.45) contrast(1.15)'; ctx.drawImage(off, 0, 0, W, H); ctx.filter = 'none';
         ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
         ctx.strokeStyle = '#6B4F2E'; ctx.lineWidth = S.vert ? 26 : 18; ctx.strokeRect(0, 0, W, H);
       } else {
@@ -947,7 +1010,7 @@
         ctx.strokeStyle = 'rgba(66,133,244,.28)'; ctx.lineWidth = 2;
         for (let y = 80; y < H; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
         ctx.strokeStyle = 'rgba(229,57,53,.45)'; ctx.beginPath(); ctx.moveTo(S.vert ? 60 : 70, 0); ctx.lineTo(S.vert ? 60 : 70, H); ctx.stroke();
-        ctx.globalCompositeOperation = 'multiply'; ctx.filter = 'grayscale(1) contrast(1.25)'; ctx.drawImage(off, 0, 0); ctx.filter = 'none'; ctx.globalCompositeOperation = 'source-over';
+        ctx.globalCompositeOperation = 'multiply'; ctx.filter = 'grayscale(1) contrast(1.25)'; ctx.drawImage(off, 0, 0, W, H); ctx.filter = 'none'; ctx.globalCompositeOperation = 'source-over';
       }
       ctx.restore();
     }
@@ -958,13 +1021,26 @@
   D.formatoVideo = function (comAudio) {
     if (!window.MediaRecorder) return null;
     const op = comAudio
-      ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4;codecs=avc1.42E01E,opus', 'video/mp4;codecs=avc1,opus', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
-      : ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+      ? ['video/mp4;codecs=avc1.640032,mp4a.40.2', 'video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4;codecs=avc1.42E01E,opus', 'video/mp4;codecs=avc1,opus', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+      : ['video/mp4;codecs=avc1.640032', 'video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
     const m = op.find((x) => { try { return MediaRecorder.isTypeSupported(x); } catch (e) { return false; } });
     return m ? { mime: m, ext: m.indexOf('mp4') >= 0 ? 'mp4' : 'webm' } : null;
   };
   /* grava em tempo real (a animação toca enquanto grava) */
-  D.gravarVideo = async function (a, canvas, aoProgresso, sinal) {
+  D.QUALIDADES = {
+    leve: { nome: 'Leve (WhatsApp)', desc: '720p · 30 qps · arquivo pequeno', alt: 720, fps: 30, mbps: 4 },
+    hd: { nome: 'HD', desc: '720p · 30 qps', alt: 720, fps: 30, mbps: 8 },
+    fullhd: { nome: 'Full HD', desc: '1080p · 30 qps · recomendado', alt: 1080, fps: 30, mbps: 14 },
+    fullhd60: { nome: 'Full HD 60', desc: '1080p · 60 qps · mais fluido', alt: 1080, fps: 60, mbps: 20 },
+    qhd: { nome: '2K', desc: '1440p · 30 qps · máxima nitidez', alt: 1440, fps: 30, mbps: 28 }
+  };
+  /* tamanho final do vídeo para uma qualidade (a menor medida vira a "altura" de 720/1080/1440) */
+  D.tamanhoVideo = function (a, q) {
+    const [w, h] = D.tamanhoAnim(a), Q = D.QUALIDADES[q] || D.QUALIDADES.fullhd;
+    const k = Q.alt / Math.min(w, h);
+    return [Math.round(w * k / 2) * 2, Math.round(h * k / 2) * 2, Q];
+  };
+  D.gravarVideo = async function (a, canvas, aoProgresso, sinal, qualidade) {
     await D.prepararAnim(a);
     const total = D.duracaoAnim(a);
     let audioCtx = null, fonteAudio = null, destino = null;
@@ -985,9 +1061,12 @@
     }
     const fmt = D.formatoVideo(!!destino);
     if (!fmt) throw new Error('Este navegador não grava vídeo. Use o Chrome ou o Edge atualizados.');
-    const fluxo = canvas.captureStream(30);
+    const [vw, vh, Q] = D.tamanhoVideo(a, qualidade);
+    const origW = canvas.width, origH = canvas.height;
+    canvas.width = vw; canvas.height = vh;
+    const fluxo = canvas.captureStream(Q.fps);
     if (destino) destino.stream.getAudioTracks().forEach((tr) => fluxo.addTrack(tr));
-    const rec = new MediaRecorder(fluxo, { mimeType: fmt.mime, videoBitsPerSecond: 6000000, audioBitsPerSecond: 160000 });
+    const rec = new MediaRecorder(fluxo, { mimeType: fmt.mime, videoBitsPerSecond: Q.mbps * 1000000, audioBitsPerSecond: 192000 });
     const pedacos = [];
     rec.ondataavailable = (e) => { if (e.data && e.data.size) pedacos.push(e.data); };
     const ctx = canvas.getContext('2d');
@@ -1012,6 +1091,7 @@
     if (fonteAudio) try { fonteAudio.stop(); } catch (e) { /* ok */ }
     if (audioCtx) audioCtx.close();
     fluxo.getTracks().forEach((tr) => tr.stop());
+    canvas.width = origW; canvas.height = origH;
     if (sinal && sinal.cancelado) return null;
     return { blob: new Blob(pedacos, { type: fmt.mime.split(';')[0] }), ext: fmt.ext };
   };

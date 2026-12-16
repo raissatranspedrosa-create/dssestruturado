@@ -395,7 +395,48 @@ ${F.inp('Modelo de imagem (opcional, vazio = ' + D.IA_IMAGEM[img].modelo + ')', 
     const amostra = (k) => D.normalizarProjeto({ modo: 'livre', visual: k, tema: 'Título da apresentação', subtitulo: 'Subtítulo', categoria: 'Apresentação', corPrincipal: '#5B2C83', corAcento: k === 'personalizado' ? '#F59E0B' : '' });
 
     app.innerHTML = `<div class="pagina">
-<section class="ia-box"><svg class="cromo" viewBox="0 0 1200 520" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+<section class="capa">
+  <svg class="capa-ondas" viewBox="0 0 1200 640" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="cg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset=".55" stop-color="#A21CAF"/><stop offset="1" stop-color="#DB2777"/></linearGradient>
+      <linearGradient id="cg2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E9D5FF"/><stop offset="1" stop-color="#F5D0FE"/></linearGradient>
+      <linearGradient id="cg3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C4B5FD"/><stop offset="1" stop-color="#E879F9"/></linearGradient>
+    </defs>
+    <rect width="1200" height="640" fill="#FFFFFF"/>
+    <path d="M0 120 C 160 60 260 200 420 150 S 700 40 860 120 S 1100 160 1200 90 L1200 640 L0 640Z" fill="url(#cg2)"/>
+    <path d="M0 190 C 180 130 300 270 470 210 S 760 110 930 190 S 1120 230 1200 160 L1200 640 L0 640Z" fill="url(#cg3)" opacity=".75"/>
+    <path d="M0 260 C 200 200 330 330 520 270 S 820 180 1000 260 S 1150 300 1200 250 L1200 640 L0 640Z" fill="url(#cg1)"/>
+    <path d="M0 470 C 260 420 420 560 700 500 S 1050 420 1200 470 L1200 640 L0 640Z" fill="#ffffff" opacity=".07"/>
+    <g fill="#fff"><circle cx="120" cy="360" r="2.5" opacity=".8"/><circle cx="330" cy="430" r="2" opacity=".6"/><circle cx="760" cy="340" r="2.5" opacity=".7"/><circle cx="980" cy="560" r="2" opacity=".6"/><circle cx="560" cy="590" r="1.8" opacity=".5"/><circle cx="1080" cy="380" r="2" opacity=".7"/></g>
+    <g stroke="#fff" stroke-linecap="round" opacity=".35"><line x1="180" y1="420" x2="300" y2="470" stroke-width="2"/><line x1="820" y1="430" x2="940" y2="480" stroke-width="2"/><line x1="420" y1="350" x2="500" y2="383" stroke-width="1.5"/></g>
+  </svg>
+  <div class="planeta p1"></div><div class="planeta p2"></div><div class="planeta p3"></div><div class="planeta p4"></div>
+  <svg class="foguete" viewBox="0 0 300 300" aria-hidden="true">
+    <defs>
+      <linearGradient id="fg1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F5F3FF"/><stop offset=".5" stop-color="#C4B5FD"/><stop offset="1" stop-color="#7C3AED"/></linearGradient>
+      <linearGradient id="fg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A855F7"/><stop offset="1" stop-color="#6D28D9"/></linearGradient>
+      <linearGradient id="fg3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE68A"/><stop offset=".5" stop-color="#FB7185"/><stop offset="1" stop-color="#C026D3" stop-opacity="0"/></linearGradient>
+    </defs>
+    <g transform="rotate(38 150 150)">
+      <path class="chama" d="M132 214 Q150 290 168 214 Z" fill="url(#fg3)"/>
+      <path d="M118 150 L88 214 L124 200 Z" fill="url(#fg2)"/>
+      <path d="M182 150 L212 214 L176 200 Z" fill="url(#fg2)"/>
+      <path d="M150 30 C 196 70 198 150 182 210 L118 210 C 102 150 104 70 150 30 Z" fill="url(#fg1)"/>
+      <path d="M150 30 C 170 48 182 70 188 92 L112 92 C 118 70 130 48 150 30 Z" fill="url(#fg2)"/>
+      <circle cx="150" cy="128" r="18" fill="#6D28D9"/><circle cx="150" cy="128" r="11" fill="#E9D5FF"/><circle cx="146" cy="124" r="4" fill="#fff"/>
+      <rect x="140" y="198" width="20" height="22" rx="4" fill="#4C1D95"/>
+    </g>
+  </svg>
+  <div class="capa-txt">
+    <h1>Crie, anime<br>e apresente</h1>
+    <p>DSS, apresentações, vídeos e Reels de segurança em poucos minutos. A IA escreve, o site anima e você só revisa.</p>
+    <a class="capa-cta" href="#ia-criar" data-rolar="1"><span class="capa-chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>COMEÇAR AGORA</a>
+  </div>
+  <div class="capa-pontos" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+  <div class="capa-atalhos"><a href="#ia-criar" data-rolar="1" title="Nova DSS">📋</a><a href="#/animacao" title="Vídeo animado">🎬</a><a href="#/reels" title="Reels">📱</a></div>
+</section>
+
+<section class="ia-box clara" id="ia-criar"><svg class="cromo" viewBox="0 0 1200 520" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
 <defs><linearGradient id="cr1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#7d838b"/><stop offset=".45" stop-color="#f5f7fa"/><stop offset=".7" stop-color="#3c4046"/><stop offset="1" stop-color="#d9dde2"/></linearGradient>
 <linearGradient id="cr2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9ecf0"/><stop offset=".4" stop-color="#55595f"/><stop offset=".6" stop-color="#ffffff"/><stop offset="1" stop-color="#2a2d31"/></linearGradient>
 <filter id="crb"><feGaussianBlur stdDeviation="18"/></filter></defs>
@@ -475,6 +516,7 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
     ajustarEscalas(app);
     if (baseLivre) $('#nova-livre').scrollIntoView();
 
+    $$('[data-rolar]').forEach((x) => x.addEventListener('click', (e) => { e.preventDefault(); $('#ia-criar').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => $('#ia-pedido').focus({ preventScroll: true }), 500); }));
     /* ---- IA ---- */
     const fi = $('#form-ia-gerar');
     ligarSeletorIA(fi);
@@ -1455,7 +1497,7 @@ ${anims.length ? `<div class="galeria">${anims.map((a) => `<div class="gcard" da
   }
 
   /* ================= TELA: EDITOR DE ANIMAÇÃO ================= */
-  const an = { a: null, sel: 0, t: 0, tocando: false, raf: 0, base: 0, audio: null, sujo: false, timer: null, gravando: null };
+  const an = { a: null, sel: 0, cam: -1, t: 0, tocando: false, raf: 0, base: 0, audio: null, sujo: false, timer: null, gravando: null };
   const totalAn = () => D.duracaoAnim(an.a);
   const inicioCena = (k) => an.a.cenas.slice(0, k).reduce((s, c) => s + Math.max(1, +c.duracao || 0), 0);
 
@@ -1502,12 +1544,51 @@ ${anims.length ? `<div class="galeria">${anims.map((a) => `<div class="gcard" da
     desenharLinha();
     quadro();
     ligarEventosAn();
+    ligarCanva();
     processarDesenhosAnim();
   }
 
   function prepararAudio() {
     if (an.audio) { an.audio.pause(); an.audio = null; }
     if (an.a.musica) { an.audio = new Audio(an.a.musica); an.audio.loop = true; an.audio.volume = +an.a.volume || 0.8; }
+  }
+
+  /* ===== fundo e imagens da cena (estilo Canva) ===== */
+  const FUNDO_TIPOS_A = { estilo: 'Padrão do estilo', cor: 'Cor lisa', imagem: 'Imagem' };
+  const FUNDO_TIPOS_C = { herdar: 'Igual ao do vídeo', estilo: 'Padrão do estilo', cor: 'Cor lisa', imagem: 'Imagem' };
+  const ENTRADAS = { pop: 'Surge crescendo', desliza: 'Sobe de baixo', esquerda: 'Entra pela esquerda', aparece: 'Aparece suave', nenhuma: 'Já está lá' };
+  const MOVS = { '': 'Parada', flutuar: 'Flutuando', pulsar: 'Pulsando' };
+  function htmlFundo(pre, o) {
+    const tipos = pre === 'a' ? FUNDO_TIPOS_A : FUNDO_TIPOS_C;
+    return `${F.sel(pre === 'a' ? 'Fundo de todas as cenas' : 'Fundo desta cena', pre + ':fundoTipo', tipos, o.fundoTipo || (pre === 'a' ? 'estilo' : 'herdar'), { rr: 1 })}
+${o.fundoTipo === 'cor' ? `<div class="f"><span>Cor do fundo</span><div class="cor-row"><input type="color" data-b="${pre}:fundoCor" value="${esc(o.fundoCor || '#0F345A')}"></div></div>` : ''}
+${o.fundoTipo === 'imagem' ? `<div class="f up"><div class="up-row">${o.fundoImg ? `<img class="up-mini" src="${o.fundoImg}" alt="">` : '<div class="up-mini vazio">sem imagem</div>'}
+<label class="btn sec pq">Enviar imagem…<input type="file" hidden accept="image/*" data-fundo-img="${pre}"></label></div>
+<label class="f"><span>Escurecer a imagem (para o texto aparecer)</span><input type="range" min="0" max="0.85" step="0.05" data-b="${pre}:fundoEscuro" value="${esc(o.fundoEscuro == null ? 0.35 : o.fundoEscuro)}"></label></div>` : ''}`;
+  }
+  function linksImagens(tema) {
+    const q = encodeURIComponent(tema || 'segurança caminhão');
+    const slug = String(tema || 'caminhao').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return `<div class="links-img"><span>Buscar imagens grátis:</span>
+<a href="https://www.pexels.com/pt-br/procurar/${q}/" target="_blank" rel="noopener">Pexels</a>
+<a href="https://www.magnific.com/br/fotos-vetores-gratis/${slug}" target="_blank" rel="noopener">Magnific (Freepik)</a>
+<a href="https://br.pinterest.com/search/pins/?q=${q}" target="_blank" rel="noopener">Pinterest</a>
+<a href="https://www.canva.com/pt_br/" target="_blank" rel="noopener">Canva</a></div>
+<small class="dica">Baixe a imagem e envie aqui, ou copie a imagem e aperte <b>Ctrl + V</b> nesta tela. Pexels: uso livre. Magnific/Freepik grátis: dê o crédito ao autor. Pinterest e Canva: confira o direito de uso de cada imagem.</small>`;
+  }
+  function htmlCamadas(c) {
+    const ls = c.camadas || [];
+    return `<h3 class="cam-tit">🖼️ Imagens e ícones na cena</h3>
+<div class="acoes"><label class="btn pq">+ Imagem<input type="file" hidden accept="image/*" multiple data-camada-add="1"></label>
+<select id="an-icone-add">${Object.entries(D.ICONE_NOMES).filter(([k]) => k).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select><button class="btn sec pq" data-act="add-icone" type="button">+ Ícone</button></div>
+${ls.length ? `<small class="dica">Arraste no vídeo para mudar de lugar. Pause antes (⏸).</small>` : ''}
+${ls.map((l, k) => `<div class="camada${an.cam === k ? ' sel' : ''}" data-cam="${k}"><div class="camada-top">${l.icone ? `<span class="up-mini icone-mini">${D.icon(l.icone)}</span>` : `<img class="up-mini" src="${l.img}" alt="">`}
+<b>${l.icone ? esc(D.ICONE_NOMES[l.icone] || l.icone) : 'Imagem ' + (k + 1)}</b>
+<span class="sl-acts"><button data-act="cam-frente" data-i="${k}" title="Trazer para frente" type="button">⤒</button><button data-act="cam-del" data-i="${k}" title="Excluir" type="button">✕</button></span></div>
+<label class="f"><span>Tamanho</span><input type="range" min="0.05" max="1.2" step="0.01" data-b="l:${k}:w" value="${esc(l.w)}"></label>
+<label class="f"><span>Girar</span><input type="range" min="-45" max="45" step="1" data-b="l:${k}:rot" value="${esc(l.rot || 0)}"></label>
+<div class="linha2">${F.sel('Entrada', `l:${k}:entrada`, ENTRADAS, l.entrada || 'pop')}${F.sel('Movimento', `l:${k}:mov`, MOVS, l.mov || '')}</div>
+${l.icone ? `<div class="f"><span>Cor do ícone</span><div class="cor-row"><input type="color" data-b="l:${k}:cor" value="${esc(l.cor || '#FF5800')}"></div></div>` : `<label class="chk"><input type="checkbox" data-b="l:${k}:moldura" ${l.moldura ? 'checked' : ''}> Moldura branca (foto)</label>`}</div>`).join('')}`;
   }
 
   function desenharPainelAn() {
@@ -1530,7 +1611,8 @@ ${md.campos.includes('numero') ? F.inp('Número', 'c:numero', c.numero, { ph: 'E
 ${md.campos.includes('icone') ? F.sel('Ícone', 'c:icone', Object.fromEntries(Object.entries(D.ICONE_NOMES).filter(([k]) => k)), c.icone) : ''}
 ${md.campos.includes('titulo') ? F.inp(c.modelo === 'numero' ? 'Legenda do número' : 'Título', 'c:titulo', c.titulo, { attr: 'maxlength="90"' }) : ''}
 ${md.campos.includes('texto') ? F.area(c.modelo === 'lista' ? 'Itens (um por linha, até 4)' : c.modelo === 'frase' ? 'Frase' : 'Texto de apoio', 'c:texto', c.texto, { rows: c.modelo === 'lista' ? 4 : 2 }) : ''}
-${F.inp('Duração da cena (segundos)', 'c:duracao', c.duracao, { type: 'number', attr: 'min="2" max="20" step="1"' })}`;
+${F.inp('Duração da cena (segundos)', 'c:duracao', c.duracao, { type: 'number', attr: 'min="2" max="20" step="1"' })}
+<div class="bloco-canva"><h3>🎨 Fundo e imagens</h3>${htmlFundo('c', c)}${htmlCamadas(c)}${linksImagens(a.tema)}</div>`;
     }
     const rev = a.reel ? `<div class="aviso-rev">📱 <b>Reels</b> · revisão da SSMA obrigatória antes de publicar${a.reel.publico ? ` (${a.reel.publico === 'demais' ? 'PO SSMA 27.1' : 'PO SSMA 27'})` : ''}. Se for para fora da empresa, passe também pela Comunicação &amp; Marketing.</div>` : '';
     el.innerHTML = `<div class="campos" style="padding-top:14px">${rev}
@@ -1540,6 +1622,7 @@ ${F.sel('Estilo da arte', 'a:estilo', Object.fromEntries(Object.entries(D.ESTILO
 <div class="f up"><span>Logo</span><div class="up-row">${a.logo ? `<img class="up-mini" src="${a.logo}" alt="">` : '<div class="up-mini vazio">sem logo</div>'}
 <label class="btn sec pq">Enviar…<input type="file" hidden accept="image/*" data-logo-an="1"></label>${a.logo ? '<button class="btn link pq" data-act="rm-logo-an">Remover</button>' : ''}</div>
 <label class="chk"><input type="checkbox" data-b="a:logoTodas" ${a.logoTodas ? 'checked' : ''}> Logo em todas as cenas (e grande no encerramento)</label></div>
+${htmlFundo('a', a)}
 <div class="f"><span>Cor de destaque</span><div class="cor-row"><input type="color" data-b="a:cor" value="${esc(a.cor || '#FF5800')}"><button class="btn link pq" data-act="cor-padrao">Voltar ao laranja</button></div></div>
 ${F.sel('Figura do tema (abertura, encerramento e cenas sem desenho)', 'a:figura', D.FIGURAS_NOMES, a.figura || 'caminhao')}
 ${F.sel('Duração total', 'a:duracaoAlvo', Object.assign({ '': `Atual: ${mmss(totalAn())}` }, D.DURACOES), '', { cls: 'dur-sel' })}
@@ -1559,7 +1642,13 @@ ${campos}</div>`;
   function quadro() {
     const cv = $('#an-canvas');
     if (!cv) return;
-    const r = D.desenharAnim(cv.getContext('2d'), an.a, an.t);
+    const g = cv.getContext('2d');
+    const r = D.desenharAnim(g, an.a, an.t);
+    const ce = an.a.cenas[an.sel];
+    if (!an.tocando && !an.gravando && ce && r.cena === an.sel && ce.camadas && ce.camadas[an.cam]) {
+      const q = D.retCamada(an.a, ce.camadas[an.cam]);
+      g.save(); g.setLineDash([14, 10]); g.lineWidth = 4; g.strokeStyle = '#FF5800'; g.strokeRect(q.x - 6, q.y - 6, q.w + 12, q.h + 12); g.restore();
+    }
     $('#an-range').value = Math.round(an.t * 100);
     $('#an-tempo').textContent = `${mmss(an.t)} / ${mmss(r.total)}`;
     $$('#an-linha button').forEach((b, k) => b.classList.toggle('ativa', k === r.cena));
@@ -1600,11 +1689,65 @@ ${campos}</div>`;
     catch (e) { toast('Não foi possível salvar (espaço cheio?). Baixe o .json para não perder.', 'erro', 6000); }
   }
 
+  async function addCamadaArquivo(f) {
+    if (!f || !/^image\//.test(f.type)) return;
+    try {
+      const img = await comprimir(f, 1400, f.type === 'image/png' || f.type === 'image/webp' ? 'image/png' : 'image/jpeg', 0.88);
+      const c = an.a.cenas[an.sel]; c.camadas = c.camadas || [];
+      const n = c.camadas.length;
+      c.camadas.push({ img, x: 0.5 + (n % 3) * 0.08 - 0.08, y: an.a.formato === 'vertical' ? 0.66 : 0.55, w: an.a.formato === 'vertical' ? 0.6 : 0.36, rot: 0, entrada: 'pop', mov: '', moldura: false });
+      an.cam = n;
+      await D.prepararAnim(an.a); mudouAn(true); irParaCena(an.sel);
+      toast('Imagem adicionada. Arraste no vídeo para posicionar.');
+    } catch (err) { toast('Não consegui ler esta imagem.', 'erro'); }
+  }
+  function ligarCanva() {
+    const cv = $('#an-canvas');
+    let arr = null;
+    const ponto = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * cv.width, (e.clientY - r.top) / r.height * cv.height]; };
+    cv.addEventListener('pointerdown', (e) => {
+      const c = an.a.cenas[an.sel]; if (!c || !(c.camadas || []).length) return;
+      const [px, py] = ponto(e);
+      for (let k = c.camadas.length - 1; k >= 0; k--) {
+        const r = D.retCamada(an.a, c.camadas[k]);
+        if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) {
+          pausarAn(); an.cam = k;
+          arr = { k, dx: px - (r.x + r.w / 2), dy: py - (r.y + r.h / 2) };
+          cv.setPointerCapture(e.pointerId); e.preventDefault(); quadro(); return;
+        }
+      }
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!arr) { const c = an.a.cenas[an.sel]; if (!c || !(c.camadas || []).length) { cv.style.cursor = ''; return; } const [px, py] = ponto(e);
+        cv.style.cursor = c.camadas.some((l) => { const r = D.retCamada(an.a, l); return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h; }) ? 'move' : ''; return; }
+      const l = an.a.cenas[an.sel].camadas[arr.k]; const [px, py] = ponto(e);
+      l.x = Math.round(Math.max(-0.2, Math.min(1.2, (px - arr.dx) / cv.width)) * 1000) / 1000;
+      l.y = Math.round(Math.max(-0.2, Math.min(1.2, (py - arr.dy) / cv.height)) * 1000) / 1000;
+      quadro();
+    });
+    const soltar = () => { if (arr) { arr = null; mudouAn(true); } };
+    cv.addEventListener('pointerup', soltar); cv.addEventListener('pointercancel', soltar);
+    const colar = (e) => {
+      if (telaAtual !== 'anim') { document.removeEventListener('paste', colar); return; }
+      const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      const it = Array.from((e.clipboardData && e.clipboardData.items) || []).find((x) => /^image\//.test(x.type));
+      if (it) { e.preventDefault(); addCamadaArquivo(it.getAsFile()); }
+    };
+    document.addEventListener('paste', colar);
+  }
+
   function ligarEventosAn() {
     const raiz = $('.ed');
     raiz.addEventListener('input', (e) => {
       const b = e.target.dataset.b;
       if (!b) return;
+      if (b.startsWith('l:')) {
+        const [, n, prop] = b.split(':'); const l = (an.a.cenas[an.sel].camadas || [])[+n]; if (!l) return;
+        l[prop] = e.target.type === 'checkbox' ? e.target.checked : ['w', 'rot'].includes(prop) ? +e.target.value : e.target.value;
+        an.cam = +n;
+        if (prop === 'cor') D.prepararAnim(an.a).then(() => quadro());
+        mudouAn(false); return;
+      }
       const [esc0, k] = b.split(':');
       const o = esc0 === 'a' ? an.a : an.a.cenas[an.sel];
       let v = e.target.value;
@@ -1613,6 +1756,8 @@ ${campos}</div>`;
       if (e.target.type === 'checkbox') v = e.target.checked;
       o[k] = v;
       if (k === 'formato') { const cv = $('#an-canvas'), [w, h] = D.tamanhoAnim(an.a); cv.width = w; cv.height = h; cv.parentElement.classList.toggle('vertical', v === 'vertical'); }
+      if (k === 'fundoEscuro') { o[k] = +v; mudouAn(false); return; }
+      if (k === 'fundoTipo') { D.prepararAnim(an.a).then(() => quadro()); mudouAn(true); return; }
       if (['formato', 'estilo', 'logoTodas'].includes(k)) { D.prepararAnim(an.a).then(() => quadro()); mudouAn(true); return; }
       if (k === 'modelo') { const c = an.a.cenas[an.sel]; c.duracao = D.MODELOS_CENA[v].dur; D.prepararAnim(an.a).then(() => quadro()); irParaCena(an.sel); mudouAn(true); return; }
       if (k === 'tema') $('#an-tema').textContent = v || 'Sem tema';
@@ -1626,6 +1771,16 @@ ${campos}</div>`;
     });
     raiz.addEventListener('change', async (e) => {
       if (e.target.dataset.b === 'c:duracao') { desenharPainelAn(); desenharLinha(); }
+      if (e.target.dataset.fundoImg && e.target.files[0]) {
+        const f = e.target.files[0], alvoF = e.target.dataset.fundoImg === 'a' ? an.a : an.a.cenas[an.sel]; e.target.value = '';
+        try { alvoF.fundoImg = await comprimir(f, 1920, 'image/jpeg', 0.85); await D.prepararAnim(an.a); mudouAn(true); } catch (err) { toast('Não consegui ler esta imagem.', 'erro'); }
+        return;
+      }
+      if (e.target.dataset.camadaAdd && e.target.files.length) {
+        const fs = Array.from(e.target.files); e.target.value = '';
+        for (const f of fs) await addCamadaArquivo(f);
+        return;
+      }
       if (e.target.dataset.logoAn && e.target.files[0]) {
         const f = e.target.files[0]; e.target.value = '';
         try { an.a.logo = await comprimir(f, 600, 'image/png'); padroes.logo = an.a.logo; Store.setCfg('padroes', padroes).catch(() => {}); await D.prepararAnim(an.a); mudouAn(true); }
@@ -1654,13 +1809,16 @@ ${campos}</div>`;
       const a = an.a, i = b.dataset.i != null ? +b.dataset.i : null;
       switch (b.dataset.act) {
         case 'play': tocarAn(); return;
-        case 'sel': an.sel = i; pausarAn(); desenharPainelAn(); desenharLinha(); irParaCena(i); return;
+        case 'sel': an.sel = i; an.cam = -1; pausarAn(); desenharPainelAn(); desenharLinha(); irParaCena(i); return;
         case 'subir': if (i > 0) { [a.cenas[i - 1], a.cenas[i]] = [a.cenas[i], a.cenas[i - 1]]; an.sel = i - 1; mudouAn(true); } return;
         case 'descer': if (i < a.cenas.length - 1) { [a.cenas[i + 1], a.cenas[i]] = [a.cenas[i], a.cenas[i + 1]]; an.sel = i + 1; mudouAn(true); } return;
         case 'dup': if (a.cenas.length < D.LIMITE_CENAS) { const c = JSON.parse(JSON.stringify(a.cenas[i])); c.id = D.uid('c'); a.cenas.splice(i + 1, 0, c); an.sel = i + 1; mudouAn(true); } return;
         case 'del': if (a.cenas.length > 1 && confirm(`Excluir a cena ${i + 1}?`)) { a.cenas.splice(i, 1); an.sel = Math.min(an.sel, a.cenas.length - 1); an.t = Math.min(an.t, totalAn()); mudouAn(true); } return;
         case 'add': if (a.cenas.length < D.LIMITE_CENAS) { const m = $('#an-add').value; a.cenas.splice(an.sel + 1, 0, D.novaCena(m)); an.sel += 1; await D.prepararAnim(a); mudouAn(true); irParaCena(an.sel); } return;
         case 'cor-padrao': a.cor = '#FF5800'; await D.prepararAnim(a); mudouAn(true); return;
+        case 'add-icone': { const c = a.cenas[an.sel]; c.camadas = c.camadas || []; c.camadas.push({ icone: $('#an-icone-add').value, cor: a.cor || '#FF5800', x: 0.75, y: 0.3, w: 0.22, rot: 0, entrada: 'pop', mov: '' }); an.cam = c.camadas.length - 1; await D.prepararAnim(a); mudouAn(true); return; }
+        case 'cam-del': { const c = a.cenas[an.sel]; c.camadas.splice(i, 1); an.cam = -1; mudouAn(true); return; }
+        case 'cam-frente': { const c = a.cenas[an.sel]; const [l] = c.camadas.splice(i, 1); c.camadas.push(l); an.cam = c.camadas.length - 1; mudouAn(true); return; }
         case 'rm-logo-an': a.logo = ''; await D.prepararAnim(a); mudouAn(true); return;
         case 'rm-musica': a.musica = ''; a.musicaNome = ''; prepararAudio(); mudouAn(true); return;
         case 'json': await salvarAn(); baixar(`Animacao_${slug(a.tema)}.json`, new Blob([JSON.stringify(a)], { type: 'application/json' })); return;
@@ -1672,9 +1830,30 @@ ${campos}</div>`;
     });
   }
 
+  function escolherQualidade() {
+    return new Promise((res) => {
+      let atual = 'fullhd'; try { atual = localStorage.getItem('dss-qualidade') || 'fullhd'; } catch (e) { /* ok */ }
+      if (!D.QUALIDADES[atual]) atual = 'fullhd';
+      const el = document.createElement('div');
+      el.className = 'ocupado';
+      const tam = (k) => { const [w, h] = D.tamanhoVideo(an.a, k); return `${w} × ${h}`; };
+      el.innerHTML = `<div class="ocupado-box img-box" style="width:min(640px,94vw)"><b style="font-size:20px">Qualidade do vídeo</b>
+<div class="qualidade">${Object.entries(D.QUALIDADES).map(([k, q]) => `<label><input type="radio" name="qv" value="${k}" ${k === atual ? 'checked' : ''}><span><b>${esc(q.nome)}</b><small>${esc(q.desc)}<br>${tam(k)}</small></span></label>`).join('')}</div>
+<small class="dica">Quanto maior a qualidade, maior o arquivo e mais o computador trabalha durante a gravação. ${an.a.estilo === 'papel' || an.a.estilo === 'caderno' ? 'No estilo de papel, o movimento é stop-motion de propósito: 60 qps deixa só as transições mais suaves.' : ''}</small>
+<div class="acoes"><button class="btn" data-q="ok">🎬 Gravar vídeo</button><button class="btn sec" data-q="cancelar">Cancelar</button></div></div>`;
+      el.onclick = (e) => {
+        const b = e.target.closest('[data-q]'); if (!b) return;
+        const v = $('input[name=qv]:checked', el).value; el.remove();
+        if (b.dataset.q === 'ok') { try { localStorage.setItem('dss-qualidade', v); } catch (err) { /* ok */ } res(v); } else res(null);
+      };
+      document.body.appendChild(el);
+    });
+  }
   async function exportarVideo() {
     if (an.gravando) return;
     pausarAn();
+    const qualidade = await escolherQualidade();
+    if (!qualidade) return;
     await salvarAn();
     const box = $('#an-grav');
     const tot = totalAn();
@@ -1689,7 +1868,7 @@ ${campos}</div>`;
         const pct = Math.round(f * 100);
         const fi = $('#grav-fill'); if (fi) fi.style.width = pct + '%';
         const pc = $('#grav-pct'); if (pc) pc.textContent = pct + '%';
-      }, sinal);
+      }, sinal, qualidade);
       if (r) {
         baixar(`Animacao_${slug(an.a.tema)}.${r.ext}`, r.blob);
         toast(`Vídeo ${r.ext.toUpperCase()} baixado.`, '', 5000);
