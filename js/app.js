@@ -1577,6 +1577,7 @@ ${anims.length ? `<div class="galeria">${anims.map((a) => `<div class="gcard" da
   const an = { a: null, sel: 0, cam: -1, t: 0, tocando: false, raf: 0, base: 0, audio: null, sujo: false, timer: null, gravando: null };
   const totalAn = () => D.duracaoAnim(an.a);
   const inicioCena = (k) => an.a.cenas.slice(0, k).reduce((s, c) => s + Math.max(1, +c.duracao || 0), 0);
+  const cenaEm = (t) => { let acc = 0; for (let k = 0; k < an.a.cenas.length; k++) { acc += Math.max(1, +an.a.cenas[k].duracao || 0); if (t < acc) return k; } return an.a.cenas.length - 1; };
 
   /* desenhos do tema: a IA cria as imagens das cenas "ilustração", uma de cada vez */
   let filaAn = null;
@@ -1628,7 +1629,16 @@ ${anims.length ? `<div class="galeria">${anims.map((a) => `<div class="gcard" da
   function duracaoAudio(src) {
     return new Promise((res) => { const a = new Audio(); a.preload = 'metadata'; a.onloadedmetadata = () => res(isFinite(a.duration) ? a.duration : 0); a.onerror = () => res(0); a.src = src; });
   }
+  function ativarVozNavegador(a) {
+    if (!D.vozNavegadorDisponivel()) { toast('Este navegador não tem voz embutida. Use o Chrome ou o Edge.', 'erro'); return; }
+    a.narracao = ''; a.narracaoNome = ''; a.vozNavegador = true;
+    // cada cena fica com tempo para a voz terminar de falar (cerca de 14 letras por segundo)
+    a.cenas.forEach((c) => { const n = D.textoCena(c).replace(/\[PREENCHER\]/gi, '').length; if (n) c.duracao = Math.min(30, Math.max(+c.duracao || 0, Math.ceil(n / 14) + 1)); });
+    an.t = Math.min(an.t, totalAn()); prepararAudio(); mudouAn(true);
+    toast('Voz do navegador ligada. Aperte ▶ Play para ouvir. Ela não entra no vídeo exportado.', '', 7000);
+  }
   function prepararAudio() {
+    if (D.vozNavegadorDisponivel()) speechSynthesis.getVoices();
     if (an.audio) { an.audio.pause(); an.audio = null; }
     if (an.narr) { an.narr.pause(); an.narr = null; }
     const temNarr = !!an.a.narracao;
@@ -1684,6 +1694,9 @@ ${l.icone ? `<div class="f"><span>Cor do ícone</span><div class="cor-row"><inpu
     let campos = '';
     if (c) {
       campos = `<div class="campos-top"><h3>Cena ${an.sel + 1}</h3><span class="contador">${Math.max(1, +c.duracao || 0)} s</span></div>
+<div class="cena-acoes"><label class="chk"><input type="checkbox" data-b="c:semBoneco" ${c.semBoneco ? 'checked' : ''}> Esconder o boneco nesta cena</label>
+<button class="btn sec pq perigo" data-act="del" data-i="${an.sel}" type="button" ${a.cenas.length > 1 ? '' : 'disabled'}>Excluir esta cena</button></div>
+<small class="dica">Para tirar o título, o texto ou um item da lista, é só apagar o que está escrito no campo. As imagens e ícones da cena têm o botão × para excluir.</small>
 ${F.sel('Modelo da cena', 'c:modelo', M, c.modelo, { rr: 1 })}${md && md.dica ? `<small class="dica">${esc(md.dica)}</small>` : ''}
 ${md.campos.includes('imagem') ? `<div class="f up"><span>Desenho da cena</span><div class="up-row">${c.imagem ? `<img class="up-mini" src="${c.imagem}" alt="">` : `<div class="up-mini vazio">${c._desenhando ? 'desenhando…' : 'figura do site'}</div>`}
 <button class="btn pq" data-act="desenhar" type="button">${c.imagem ? 'Desenhar outro' : 'Desenhar com IA'}</button>
@@ -1707,7 +1720,8 @@ ${F.sel('Estilo da arte', 'a:estilo', Object.fromEntries(Object.entries(D.ESTILO
 <div class="f up"><span>Logo</span><div class="up-row">${a.logo ? `<img class="up-mini" src="${a.logo}" alt="">` : '<div class="up-mini vazio">sem logo</div>'}
 <label class="btn sec pq">Enviar…<input type="file" hidden accept="image/*" data-logo-an="1"></label>${a.logo ? '<button class="btn link pq" data-act="rm-logo-an">Remover</button>' : ''}</div>
 <label class="chk"><input type="checkbox" data-b="a:logoTodas" ${a.logoTodas ? 'checked' : ''}> Logo em todas as cenas (e grande no encerramento)</label>
-<div class="acoes" style="margin-top:4px"><button class="btn sec pq" data-act="variar-visual" type="button">Variar visual</button><small class="dica" style="margin:0">Sorteia cores, fundos e layout novos, mantendo o texto. Clique quantas vezes quiser.</small></div></div>
+<div class="acoes" style="margin-top:4px"><button class="btn sec pq" data-act="variar-visual" type="button">Variar visual</button><small class="dica" style="margin:0">Sorteia cores, fundos e layout novos, mantendo o texto. Clique quantas vezes quiser.</small></div>
+<div class="acoes" style="margin-top:4px"><button class="btn sec pq" data-act="so-bonecos" type="button">Só bonecos (tirar todas as imagens)</button><small class="dica" style="margin:0">Remove fotos, desenhos da IA e imagens de todas as cenas e deixa só os bonecos desenhados pelo site.</small></div></div>
 ${htmlFundo('a', a)}
 <div class="f"><span>Cor de destaque</span><div class="cor-row"><input type="color" data-b="a:cor" value="${esc(a.cor || '#FF5800')}"><button class="btn link pq" data-act="cor-padrao">Voltar ao laranja</button></div></div>
 ${F.sel('Figura do tema (abertura, encerramento e cenas sem desenho)', 'a:figura', D.FIGURAS_NOMES, a.figura || 'caminhao')}
@@ -1718,8 +1732,15 @@ ${F.sel('Duração total', 'a:duracaoAlvo', Object.assign({ '': `Atual: ${mmss(t
 ${LINKS_MUSICA}
 ${a.musica ? `<label class="f"><span>Volume da música</span><input type="range" min="0" max="1" step="0.05" data-b="a:volume" value="${esc(a.volume)}"></label>` : '<small>MP3 ou outro áudio seu, com direito de uso. Toca em volta e some no final.</small>'}
 <div class="narr-bloco"><span class="narr-tit">Narração (voz lê o texto das cenas)</span>
-<div class="acoes"><select id="an-voz">${Object.entries(D.VOZES_NARR).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select><button class="btn sec pq" data-act="gerar-narracao" type="button">Gerar narração</button>${a.narracao ? '<button class="btn link pq" data-act="rm-narracao" type="button">Remover</button>' : ''}</div>
-${a.narracao ? `<span class="musica-nome">${esc(a.narracaoNome || 'narração')}</span><label class="f"><span>Volume da narração</span><input type="range" min="0" max="1" step="0.05" data-b="a:volNarr" value="${esc(a.volNarr)}"></label>` : '<small>Precisa de internet. A voz lê o texto, o vídeo ajusta o tempo, e a música abaixa sozinha por baixo da voz.</small>'}</div></div>
+<div class="acoes"><select id="an-voz">${Object.entries(D.VOZES_NARR).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select><button class="btn sec pq" data-act="gerar-narracao" type="button">Gerar narração</button><button class="btn sec pq" data-act="voz-navegador" type="button">Voz do navegador</button>${a.narracao || a.vozNavegador ? '<button class="btn link pq" data-act="rm-narracao" type="button">Remover</button>' : ''}</div>
+${a.narracao ? `<span class="musica-nome">${esc(a.narracaoNome || 'narração')}</span><label class="f"><span>Volume da narração</span><input type="range" min="0" max="1" step="0.05" data-b="a:volNarr" value="${esc(a.volNarr)}"></label>`
+  : a.vozNavegador ? '<span class="musica-nome">Voz do navegador (sem internet)</span><small class="dica">Fala no ▶ Play, cena por cena. Ela <b>não entra no vídeo exportado</b>. Para o arquivo sair com voz, use “Gerar narração”.</small>'
+  : '<small>“Gerar narração” cria a voz online, que entra no vídeo exportado. O tempo do vídeo se ajusta à voz e a música abaixa sozinha. Sem internet, use a “Voz do navegador”.</small>'}
+<details class="narr-chaves"><summary>Chaves para a voz (opcional, deixa a narração mais confiável)</summary>
+<label class="f"><span>Chave do Google Gemini: voz mais natural (grátis em aistudio.google.com/apikey)</span><input type="password" id="voz-ch-gemini" value="${esc(D.chaveDe('gemini'))}" autocomplete="off" placeholder="Cole aqui a chave"></label>
+<label class="f"><span>Chave da Pollinations (grátis em enter.pollinations.ai)</span><input type="password" id="voz-ch-poll" value="${esc(D.chaveDe('pollinations'))}" autocomplete="off" placeholder="Cole aqui a chave"></label>
+<div class="acoes"><button class="btn sec pq" data-act="salvar-chaves-voz" type="button">Salvar chaves</button></div>
+<small class="dica">As chaves ficam só neste navegador. Sem chave, o site tenta a voz grátis da Pollinations, que às vezes está ocupada ou fora do ar.</small></details></div></div>
 <h3>Cenas <small class="c-cinza">${a.cenas.length} cenas · ${mmss(totalAn())}</small></h3>
 <div class="sl-lista">${lista}</div>
 <div class="sl-add"><select id="an-add">${Object.entries(M).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select><button class="btn pq" data-act="add" ${a.cenas.length >= D.LIMITE_CENAS ? 'disabled' : ''}>+ Cena</button></div>
@@ -1752,11 +1773,16 @@ ${campos}</div>`;
     $('#an-play').textContent = '❚❚ Pausar';
     if (an.audio) { try { an.audio.currentTime = an.t % (an.audio.duration || 1e9); } catch (e) { /* ok */ } an.audio.play().catch(() => {}); }
     if (an.narr) { try { an.narr.currentTime = Math.min(an.t, (an.narr.duration || 1e9) - 0.05); } catch (e) { /* ok */ } an.narr.play().catch(() => {}); }
+    an.falada = -1;
     const passo = () => {
       if (!an.tocando) return;
       an.t = (performance.now() - an.base) / 1000;
       if (an.t >= tot) { an.t = tot; quadro(); pausarAn(); return; }
       quadro();
+      if (an.a.vozNavegador && !an.a.narracao) {
+        const k = cenaEm(an.t);
+        if (k !== an.falada) { an.falada = k; D.falarNavegador(D.textoCena(an.a.cenas[k]), an.a.volNarr); }
+      }
       an.raf = requestAnimationFrame(passo);
     };
     an.raf = requestAnimationFrame(passo);
@@ -1765,6 +1791,7 @@ ${campos}</div>`;
     an.tocando = false; cancelAnimationFrame(an.raf);
     if (an.audio) an.audio.pause();
     if (an.narr) an.narr.pause();
+    D.calarNavegador();
     const b = $('#an-play'); if (b) b.textContent = '▶ Play';
   }
   function irParaCena(k) { an.t = inicioCena(k) + Math.min(1.6, Math.max(1, +an.a.cenas[k].duracao || 0) - 0.5); quadro(); }
@@ -1928,20 +1955,39 @@ ${campos}</div>`;
         case 'variar-visual': { let s; do { s = Math.floor(Math.random() * 1e9); } while (s === a.semente); a.semente = s; quadro(); mudouAn(false); toast('Visual novo! Clique de novo para outro.'); return; }
         case 'rm-logo-an': a.logo = ''; await D.prepararAnim(a); mudouAn(true); return;
         case 'rm-musica': a.musica = ''; a.musicaNome = ''; prepararAudio(); mudouAn(true); return;
-        case 'rm-narracao': a.narracao = ''; a.narracaoNome = ''; prepararAudio(); mudouAn(true); return;
+        case 'rm-narracao': a.narracao = ''; a.narracaoNome = ''; a.vozNavegador = false; D.calarNavegador(); prepararAudio(); mudouAn(true); return;
+        case 'voz-navegador': pausarAn(); ativarVozNavegador(a); return;
+        case 'salvar-chaves-voz': {
+          D.iaSalvarConfig({ chaves: { gemini: $('#voz-ch-gemini').value.trim(), pollinations: $('#voz-ch-poll').value.trim() } });
+          toast('Chaves salvas neste navegador. Agora clique em “Gerar narração”.'); return;
+        }
+        case 'so-bonecos': {
+          const n = a.cenas.filter((c) => c.imagem || (c.camadas || []).some((l) => l.img) || c.fundoImg).length + (a.fundoImg ? 1 : 0);
+          if (!n) { toast('Este vídeo já está só com os bonecos.'); return; }
+          if (!confirm('Tirar todas as imagens do vídeo (fotos, desenhos da IA, imagens das cenas e de fundo) e deixar só os bonecos desenhados pelo site?\n\nO texto das cenas continua igual.')) return;
+          filaAn = null;
+          a.cenas.forEach((c) => { c.imagem = ''; c.semDesenho = true; delete c._desenhando; c.camadas = (c.camadas || []).filter((l) => l.icone); if (c.fundoTipo === 'imagem') c.fundoTipo = 'herdar'; c.fundoImg = ''; });
+          if (a.fundoTipo === 'imagem') a.fundoTipo = 'estilo'; a.fundoImg = ''; a.soBonecos = true; an.cam = -1;
+          await D.prepararAnim(a); mudouAn(true); toast('Pronto: agora o vídeo tem só os bonecos.'); return;
+        }
         case 'gerar-narracao': {
           pausarAn();
           const voz = $('#an-voz') ? $('#an-voz').value : 'nova';
-          const oc = ocupado('Gerando a narração… (precisa de internet)');
+          const oc = ocupado('Gerando a narração… (precisa de internet, pode levar até 1 minuto)');
+          let falhaVoz = null;
           try {
             const n = await D.gerarNarracao(a, oc.sinal, voz);
-            a.narracao = n.url; a.narracaoNome = n.nome;
+            a.narracao = n.url; a.narracaoNome = n.nome; a.vozNavegador = false;
             // ajusta o tempo do vídeo para caber a narração
             const dur = await duracaoAudio(n.url);
             if (dur > 2) D.ajustarDuracaoAnim(a, Math.ceil(dur + 0.8));
             prepararAudio(); mudouAn(true);
             toast('Narração pronta! Aperte ▶ Play para ouvir. O tempo do vídeo foi ajustado à voz.', '', 7000);
-          } catch (err) { toast(err.message || 'Não consegui gerar a narração.', 'erro', 8000); } finally { oc.fim(); }
+          } catch (err) { if (err.semVoz) falhaVoz = err; else if (err.message !== 'Cancelado.') toast(err.message || 'Não consegui gerar a narração.', 'erro', 8000); } finally { oc.fim(); }
+          if (falhaVoz) {
+            const usar = confirm(falhaVoz.message + '\n\nQuer usar a VOZ DO NAVEGADOR agora? Ela funciona sem internet e fala no ▶ Play, mas não entra no vídeo exportado.\n\nPara a voz ir no arquivo, abra “Chaves para a voz” e cole uma chave grátis do Google Gemini.');
+            if (usar) ativarVozNavegador(a); else toast('Dica: em “Chaves para a voz”, cole uma chave grátis do Google Gemini para a narração funcionar sempre.', 'aviso', 9000);
+          }
           return;
         }
         case 'json': await salvarAn(); baixar(`Animacao_${slug(a.tema)}.json`, new Blob([JSON.stringify(a)], { type: 'application/json' })); return;
@@ -1975,6 +2021,7 @@ ${campos}</div>`;
   async function exportarVideo() {
     if (an.gravando) return;
     pausarAn();
+    if (an.a.vozNavegador && !an.a.narracao && !confirm('A voz do navegador só fala no ▶ Play: ela não entra no arquivo de vídeo.\n\nPara o vídeo sair com voz, use “Gerar narração” (com internet).\n\nGravar mesmo assim, sem voz?')) return;
     const qualidade = await escolherQualidade();
     if (!qualidade) return;
     await salvarAn();
@@ -1994,7 +2041,7 @@ ${campos}</div>`;
       }, sinal, qualidade);
       if (r) {
         baixar(`Animacao_${slug(an.a.tema)}.${r.ext}`, r.blob);
-        toast(`Vídeo ${r.ext.toUpperCase()} baixado.`, '', 5000);
+        toast(`Vídeo ${r.ext.toUpperCase()} baixado.` + (D.avisoAudio ? ' ' + D.avisoAudio : ''), D.avisoAudio ? 'aviso' : '', D.avisoAudio ? 9000 : 5000);
       } else toast('Gravação cancelada.');
     } catch (e) {
       console.error(e);

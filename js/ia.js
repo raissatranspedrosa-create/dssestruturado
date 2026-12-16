@@ -420,30 +420,118 @@ ${FORMATO_JSON(true)}`;
 
   /* ---------------- narração (voz lendo o texto das cenas) ---------------- */
   D.VOZES_NARR = { nova: 'Feminina clara', shimmer: 'Feminina suave', alloy: 'Neutra', echo: 'Masculina', onyx: 'Masculina grave', fable: 'Expressiva' };
+  /* texto que será lido: junta as cenas e escreve números/siglas por extenso quando possível */
+  D.roteiroNarracao = function (a) {
+    const partes = (a.cenas || []).map((c) => D.textoCena(c)).filter(Boolean).map((t) => t.replace(/\[PREENCHER\]/gi, '').trim()).filter(Boolean);
+    return partes.join('. ').replace(/\.{2,}/g, '.').replace(/\s+/g, ' ').trim().slice(0, 3000);
+  };
+  const VOZ_GEMINI = { nova: 'Kore', shimmer: 'Aoede', alloy: 'Zephyr', echo: 'Puck', onyx: 'Charon', fable: 'Fenrir' };
+  const INSTR_NARR = 'Leia em voz alta, em português do Brasil, como narrador de vídeo de segurança do trabalho, com tom claro, firme e pausado. Leia exatamente o texto, sem comentar:';
+  // áudio PCM 16 bits (o que o Gemini devolve) -> arquivo WAV
+  function pcmParaWav(b64, taxa) {
+    const bin = atob(b64), n = bin.length, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+    const txt = (o, t) => { for (let k = 0; k < t.length; k++) v.setUint8(o + k, t.charCodeAt(k)); };
+    txt(0, 'RIFF'); v.setUint32(4, 36 + n, true); txt(8, 'WAVE'); txt(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, taxa, true); v.setUint32(28, taxa * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); txt(36, 'data'); v.setUint32(40, n, true);
+    const u = new Uint8Array(buf, 44); for (let k = 0; k < n; k++) u[k] = bin.charCodeAt(k);
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+  const blobParaUrl = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+  // divide o texto em pedaços curtos (para serviços que recebem o texto pelo endereço)
+  function pedacos(txt, max) {
+    const frases = txt.match(/[^.!?]+[.!?]*/g) || [txt], out = []; let atual = '';
+    frases.forEach((f) => { f = f.trim(); if (!f) return; if ((atual + ' ' + f).length > max && atual) { out.push(atual); atual = f; } else atual = atual ? atual + ' ' + f : f; });
+    if (atual) out.push(atual);
+    return out.flatMap((p) => (p.length <= max ? [p] : p.match(new RegExp('.{1,' + max + '}(\\s|$)', 'g')) || [p]));
+  }
+  async function buscar(url, op, sinal, ms) {
+    const ctrl = new AbortController(); const lim = setTimeout(() => ctrl.abort(), ms || 90000);
+    const solta = () => ctrl.abort(); if (sinal) sinal.addEventListener('abort', solta);
+    try { return await fetch(url, Object.assign({}, op, { signal: ctrl.signal })); }
+    finally { clearTimeout(lim); if (sinal) sinal.removeEventListener('abort', solta); }
+  }
+  const VOZ_SERVICOS = {
+    // 1) Gemini (chave grátis do Google AI Studio): a voz mais natural
+    async gemini(script, v, sinal) {
+      const chave = D.chaveDe('gemini'); if (!tem(chave)) return null;
+      let ultimo = '';
+      for (const modelo of ['gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts']) {
+        const r = await buscar(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave.trim() },
+          body: JSON.stringify({ contents: [{ parts: [{ text: INSTR_NARR + '\n\n' + script }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOZ_GEMINI[v] || 'Kore' } } } } }) }, sinal, 180000);
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { ultimo = (j.error && j.error.message) || ('erro ' + r.status); if (r.status === 404 || r.status === 400) continue; throw new Error('Gemini: ' + ultimo); }
+        const parte = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.find((x) => x.inlineData && x.inlineData.data);
+        if (!parte) { ultimo = 'não devolveu áudio'; continue; }
+        const taxa = +((/rate=(\d+)/.exec(parte.inlineData.mimeType || '') || [])[1]) || 24000;
+        const wav = /wav|mpeg|mp3/.test(parte.inlineData.mimeType || '') ? null : pcmParaWav(parte.inlineData.data, taxa);
+        return { url: wav ? await blobParaUrl(wav) : `data:${parte.inlineData.mimeType};base64,${parte.inlineData.data}`, nome: 'Narração (Gemini) — ' + D.VOZES_NARR[v] };
+      }
+      throw new Error('Gemini: ' + ultimo);
+    },
+    // 2) Pollinations com chave (grátis em enter.pollinations.ai)
+    async pollChave(script, v, sinal) {
+      const chave = D.chaveDe('pollinations'); if (!tem(chave)) return null;
+      const r = await buscar('https://gen.pollinations.ai/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + chave.trim() },
+        body: JSON.stringify({ model: 'openai-audio', modalities: ['text', 'audio'], audio: { voice: v, format: 'mp3' }, messages: [{ role: 'system', content: INSTR_NARR }, { role: 'user', content: script }] }) }, sinal, 150000);
+      if (!r.ok) throw new Error('Pollinations (com chave): erro ' + r.status + (r.status === 401 || r.status === 403 ? ' — confira a chave' : r.status === 402 ? ' — sem saldo na conta' : ''));
+      const j = await r.json(); const au = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.audio;
+      if (au && au.data) return { url: 'data:audio/mpeg;base64,' + au.data, nome: 'Narração — ' + D.VOZES_NARR[v] };
+      throw new Error('Pollinations (com chave): não devolveu o áudio');
+    },
+    // 3) Pollinations sem chave (antigo; às vezes ocupado ou fora do ar)
+    async pollGratis(script, v, sinal) {
+      try {
+        const r = await buscar('https://text.pollinations.ai/openai', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'openai-audio', modalities: ['text', 'audio'], audio: { voice: v, format: 'mp3' }, messages: [{ role: 'system', content: INSTR_NARR }, { role: 'user', content: script }], private: true, referrer: 'animados-ssma' }) }, sinal, 120000);
+        if (r.ok) { const j = await r.json().catch(() => ({})); const au = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.audio; if (au && au.data) return { url: 'data:audio/mpeg;base64,' + au.data, nome: 'Narração — ' + D.VOZES_NARR[v] }; }
+      } catch (e) { if (sinal && sinal.aborted) throw e; }
+      // por endereço, em pedaços curtos, juntando os MP3
+      const partes = [];
+      for (const p of pedacos(script, 380)) {
+        const r = await buscar(`https://text.pollinations.ai/${encodeURIComponent(p)}?model=openai-audio&voice=${v}&referrer=animados-ssma`, {}, sinal, 90000);
+        const tipo = r.headers.get('content-type') || '';
+        if (!r.ok || !/audio/.test(tipo)) throw new Error('voz grátis da Pollinations indisponível (' + (r.ok ? 'sem áudio' : 'erro ' + r.status) + ')');
+        partes.push(await r.arrayBuffer());
+      }
+      return { url: await blobParaUrl(new Blob(partes, { type: 'audio/mpeg' })), nome: 'Narração — ' + D.VOZES_NARR[v] };
+    }
+  };
   D.gerarNarracao = async function (a, sinal, voz) {
-    const partes = (a.cenas || []).map((c) => D.textoCena(c)).filter(Boolean);
-    const script = partes.join('. ').replace(/\.{2,}/g, '.').replace(/\s+/g, ' ').trim().slice(0, 2600);
+    const script = D.roteiroNarracao(a);
     if (!script) throw new Error('Não há texto para narrar. Preencha os títulos e textos das cenas.');
     const v = D.VOZES_NARR[voz] ? voz : 'nova';
-    const corpo = { model: 'openai-audio', modalities: ['text', 'audio'], audio: { voice: v, format: 'mp3' },
-      messages: [{ role: 'system', content: 'Você é um narrador profissional de vídeos de segurança do trabalho. Leia em voz alta, em português do Brasil, com tom claro, firme e pausado, EXATAMENTE o texto a seguir. Não comente, não acrescente nada, não leia pontuação.' }, { role: 'user', content: script }],
-      private: true, referrer: 'animados-ssma' };
-    const ctrl = new AbortController(); const lim = setTimeout(() => ctrl.abort(), 120000);
-    if (sinal) sinal.addEventListener('abort', () => ctrl.abort());
-    try {
-      const r = await fetch('https://text.pollinations.ai/openai', { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
-      if (!r.ok) throw new Error('O serviço de narração está ocupado agora (' + r.status + '). Tente de novo em instantes.');
-      const j = await r.json();
-      const msg = j.choices && j.choices[0] && j.choices[0].message;
-      const au = msg && msg.audio;
-      if (au && au.data) return { url: 'data:audio/mp3;base64,' + au.data, nome: 'Narração — ' + D.VOZES_NARR[v] };
-      throw new Error('O serviço não devolveu o áudio. Tente outra voz ou de novo.');
-    } catch (e) {
-      if (e.name === 'AbortError') throw new Error('Cancelado.');
-      if (/Failed to fetch|NetworkError/.test(e.message)) throw new Error('Não consegui gerar a narração. A narração precisa de internet.');
-      throw e;
-    } finally { clearTimeout(lim); }
+    const motivos = [];
+    for (const [k, fn] of Object.entries(VOZ_SERVICOS)) {
+      try {
+        if (D.iaProgresso) D.iaProgresso(k === 'gemini' ? 'Gerando a voz com o Gemini…' : 'Gerando a voz…');
+        const r = await fn(script, v, sinal);
+        if (r) return r;
+      } catch (e) {
+        if (sinal && sinal.aborted) throw new Error('Cancelado.');
+        motivos.push(/Failed to fetch|NetworkError|Load failed|aborted/i.test(e.message) ? (k === 'gemini' ? 'Gemini: sem conexão' : 'Pollinations: sem conexão ou bloqueado') : e.message);
+      }
+    }
+    const err = new Error('Não consegui gerar a narração online.' + (motivos.length ? ' (' + motivos.join('; ') + ')' : ''));
+    err.semVoz = true; err.motivos = motivos;
+    throw err;
   };
+
+  /* voz do navegador (sem internet): toca no Play, cena por cena. Não entra no arquivo de vídeo. */
+  D.vozNavegadorDisponivel = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
+  D.vozPtBR = function () {
+    if (!D.vozNavegadorDisponivel()) return null;
+    const vs = speechSynthesis.getVoices();
+    return vs.find((x) => /pt[-_]BR/i.test(x.lang) && /google|natural|online/i.test(x.name)) || vs.find((x) => /pt[-_]BR/i.test(x.lang)) || vs.find((x) => /^pt/i.test(x.lang)) || null;
+  };
+  D.falarNavegador = function (texto, vol) {
+    if (!D.vozNavegadorDisponivel()) return;
+    speechSynthesis.cancel();
+    const t = String(texto || '').replace(/\[PREENCHER\]/gi, '').trim(); if (!t) return;
+    const u = new SpeechSynthesisUtterance(t); const vz = D.vozPtBR();
+    if (vz) u.voice = vz; u.lang = 'pt-BR'; u.rate = 1; u.volume = vol == null ? 1 : +vol;
+    speechSynthesis.speak(u);
+  };
+  D.calarNavegador = () => { if (D.vozNavegadorDisponivel()) speechSynthesis.cancel(); };
 
   /* ---------------- gerar apresentação inteira ---------------- */
   D.iaGerarApresentacao = async (pedido0, base0, sinal) => {

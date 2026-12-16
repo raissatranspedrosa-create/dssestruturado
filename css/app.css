@@ -629,3 +629,10 @@ code { background: var(--lavanda); color: var(--roxo2); }
 .narr-bloco { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--linha); display: flex; flex-direction: column; gap: 8px; }
 .narr-tit { font-weight: 700; color: #3B2D5C; }
 #an-voz { padding: 7px 10px; border-radius: 10px; border: 1.5px solid var(--linha); font: inherit; font-size: 14px; }
+/* ações da cena no editor de vídeo */
+.cena-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 2px; padding: 10px 12px; border-radius: 12px; background: #F5F3FF; }
+.cena-acoes .chk { margin: 0; }
+.btn.perigo { color: #B91C1C; border-color: #FCA5A5; }
+.narr-chaves { border: 1px solid var(--linha); border-radius: 12px; padding: 8px 12px; background: #FAFAFF; }
+.narr-chaves summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--roxo, #6D28D9); }
+.narr-chaves[open] { display: flex; flex-direction: column; gap: 8px; }

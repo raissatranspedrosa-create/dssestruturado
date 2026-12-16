@@ -109,7 +109,7 @@
     p.slides.forEach((s) => {
       if (c.length >= D.LIMITE_CENAS - 1) return;
       switch (s.formato) {
-        case 'foto': c.push(D.novaCena('ilustracao', { titulo: s.titulo, texto: s.frase, imagem: s.foto || '', figura: figDe(s.titulo + ' ' + s.frase) })); break;
+        case 'foto': c.push(D.novaCena('ilustracao', { titulo: s.titulo, texto: s.frase, figura: figDe(s.titulo + ' ' + s.frase), semDesenho: true })); break;
         case 'mensagem': c.push(D.novaCena('frase', { texto: s.frase })); break;
         case 'passos': c.push(D.novaCena('lista', { titulo: s.titulo, texto: s.blocos.map((b) => b.titulo).filter(tem).join('\n') })); break;
         case 'cards': {
@@ -125,7 +125,7 @@
         case 'lista': { const it = String(s.frase || '').split('\n').map((x) => x.split(':')[0].trim()).filter(tem); c.push(D.novaCena('lista', { titulo: s.titulo, texto: it.slice(0, 4).join('\n') })); break; }
         case 'linha_tempo': c.push(D.novaCena('lista', { titulo: s.titulo, texto: s.blocos.map((b) => b.titulo).filter(tem).slice(0, 4).join('\n') })); break;
         case 'secao': c.push(D.novaCena('frase', { texto: s.titulo })); break;
-        case 'texto_imagem': c.push(D.novaCena('ilustracao', { titulo: s.titulo, texto: String(s.frase || '').split(/[.!?]/)[0], imagem: s.foto || '', figura: figDe(s.titulo + ' ' + s.frase) })); break;
+        case 'texto_imagem': c.push(D.novaCena('ilustracao', { titulo: s.titulo, texto: String(s.frase || '').split(/[.!?]/)[0], figura: figDe(s.titulo + ' ' + s.frase), semDesenho: true })); break;
         case 'duas_colunas': {
           const err = s.blocos[1] && String(s.blocos[1].texto || '').split('\n').filter(tem)[0];
           const cer = s.blocos[0] && String(s.blocos[0].texto || '').split('\n').filter(tem)[0];
@@ -139,8 +139,10 @@
     c.push(D.novaCena('encerramento', { titulo: 'Segurança em primeiro lugar', texto: p.mensagem }));
     const fig = p.figura || D.figuraDoTema([p.tema, p.objetivo].join(' '));
     // garante ao menos uma ilustração do tema logo depois da abertura
-    if (!c.some((x) => x.modelo === 'ilustracao')) c.splice(1, 0, D.novaCena('ilustracao', { titulo: p.tema, texto: p.mensagem, descImagem: p.tema }));
-    return D.normalizarAnim({ tema: p.tema, logo: p.logo, cor: D.accent(p), cenas: c.slice(0, D.LIMITE_CENAS), figura: fig });
+    if (!c.some((x) => x.modelo === 'ilustracao')) c.splice(1, 0, D.novaCena('ilustracao', { titulo: p.tema, texto: p.mensagem, figura: figBase }));
+    // DSS em vídeo: só bonecos desenhados pelo site, nada de foto nem desenho por IA
+    c.forEach((x) => { x.imagem = ''; x.semDesenho = true; x.camadas = []; });
+    return D.normalizarAnim({ tema: p.tema, logo: p.logo, cor: D.accent(p), cenas: c.slice(0, D.LIMITE_CENAS), figura: fig, soBonecos: true });
   };
   D.duracaoAnim = (a) => a.cenas.reduce((s, c) => s + Math.max(1, +c.duracao || 0), 0);
 
@@ -319,6 +321,7 @@
 
   /* ---------------- desenhos: caminhão, estrada, placas ---------------- */
   function caminhao(x, y, esc, giro, id) {
+    if (S.cena && S.cena.semBoneco) return; // cena com o boneco escondido pelo usuário
     const A = S.A;
     papel(id || 'cam', x, y, 0, esc, (c) => {
       c.translate(-276, -560);
@@ -555,6 +558,7 @@
     }
   };
   function figura(nome, x, y, e, t, id) {
+    if (S.cena && S.cena.semBoneco) return;
     if (nome === 'caminhao' || !FIG[nome]) { caminhao(x, y - 80 * e, e * 0.75, t * 9, id); return; }
     FIG[nome](x, y, e, t, id);
   }
@@ -1211,14 +1215,14 @@
   D.gravarVideo = async function (a, canvas, aoProgresso, sinal, qualidade) {
     await D.prepararAnim(a);
     const total = D.duracaoAnim(a);
-    let audioCtx = null, destino = null; const fontes = [];
+    let audioCtx = null, destino = null; const fontes = []; D.avisoAudio = '';
     if (a.musica || a.narracao) {
       try {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         destino = audioCtx.createMediaStreamDestination();
         const temNarr = !!a.narracao;
         const carregar = async (src) => audioCtx.decodeAudioData(await (await fetch(src)).arrayBuffer());
-        if (a.musica) {
+        if (a.musica) try {
           const dec = await carregar(a.musica);
           const ganho = audioCtx.createGain();
           const vol = (a.volume == null ? 0.8 : +a.volume) * (temNarr ? 0.4 : 1); // abaixa a música sob a narração
@@ -1228,13 +1232,13 @@
           ganho.gain.setValueAtTime(vol, Math.max(audioCtx.currentTime, fimFade - 1.5));
           ganho.gain.linearRampToValueAtTime(0.0001, fimFade);
           fontes.push(f);
-        }
-        if (a.narracao) {
+        } catch (e) { console.warn('música não carregou', e); D.avisoAudio = 'A música não pôde ser lida e ficou fora do vídeo.'; }
+        if (a.narracao) try {
           const dec = await carregar(a.narracao);
           const ganho = audioCtx.createGain(); ganho.gain.value = a.volNarr == null ? 1 : +a.volNarr;
           const f = audioCtx.createBufferSource(); f.buffer = dec; f.connect(ganho); ganho.connect(destino);
           fontes.push(f);
-        }
+        } catch (e) { console.warn('narração não carregou', e); D.avisoAudio = 'A narração não pôde ser lida e ficou fora do vídeo. Gere a narração de novo.'; }
         if (!fontes.length) { audioCtx.close(); audioCtx = null; destino = null; }
       } catch (e) { console.warn('áudio não carregou', e); if (audioCtx) try { audioCtx.close(); } catch (er) { /* ok */ } audioCtx = null; destino = null; }
     }
