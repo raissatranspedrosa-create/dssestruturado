@@ -179,6 +179,8 @@
     const T = D.acharTema(pedido) || D.temaGenerico(extrairTema(pedido));
     const curto = (t, n) => String(t || '').split(' ').slice(0, n || 9).join(' ').replace(/[,;:]$/, '');
     const fig = D.figuraDoTema(pedido + ' ' + T.nome + ' ' + T.palavras.slice(0, 3).join(' '));
+    // boneco de cada cena de acordo com o texto dela; se não casar com nada específico, usa o do tema
+    const figDe = (txt) => { const f = D.figuraDoTema(txt); return f === 'pessoa' ? fig : f; };
     const icProibido = T.id === 'celular' ? 'celular' : T.id === 'alcool' ? 'proibido' : T.id === 'incendio' ? 'fogo' : 'mao';
     /* banco de cenas: [ordem na história, prioridade (menor = entra primeiro), cena] */
     const banco = [];
@@ -188,9 +190,9 @@
     add(2, 7, 'alerta', { titulo: T.sinais[0], texto: T.sinais[1].map((b) => b[1]).join(' · '), duracao: 4 });
     T.sinais[1].forEach((b, k) => add(3 + k * 0.1, 8 + k, 'icone', { icone: b[0] || 'alerta', titulo: b[1], texto: b[2], duracao: 4 }));
     add(4, 2, 'lista', { titulo: T.passos[0], texto: T.passos[1].map((b) => b[0]).join('\n'), duracao: 6 });
-    T.passos[1].forEach((b, k) => add(4.5 + k * 0.1, 14 + k, k % 2 ? 'icone' : 'ilustracao', { icone: 'check', titulo: `${k + 1}. ${b[0]}`, texto: b[1], duracao: 4, figura: fig, descImagem: `${T.nome}: ${b[0]}. ${b[1]}` }));
+    T.passos[1].forEach((b, k) => add(4.5 + k * 0.1, 14 + k, k % 2 ? 'icone' : 'ilustracao', { icone: 'check', titulo: `${k + 1}. ${b[0]}`, texto: b[1], duracao: 4, figura: figDe(b[0] + ' ' + b[1]), descImagem: `${T.nome}: ${b[0]}. ${b[1]}` }));
     T.errado.forEach((x, k) => add(5 + k * 0.1, k ? 10 + k : 3, 'proibido', { icone: icProibido, titulo: 'Não faça', texto: curto(x, 12), duracao: 4 }));
-    T.certo.forEach((x, k) => add(6 + k * 0.1, k ? 11 + k : 4, 'ilustracao', { titulo: 'Faça assim', texto: x, duracao: 5, figura: fig, descImagem: `${T.nome}: ${x}` }));
+    T.certo.forEach((x, k) => add(6 + k * 0.1, k ? 11 + k : 4, 'ilustracao', { titulo: 'Faça assim', texto: x, duracao: 5, figura: figDe(x), descImagem: `${T.nome}: ${x}` }));
     add(7, 13, 'lista', { titulo: T.dicas[0], texto: T.dicas[1].slice(0, 4).join('\n'), duracao: 6 });
     T.comp.forEach((b, k) => add(8 + k * 0.1, 12 + k * 6, 'icone', { icone: b[0] || 'check', titulo: b[1], texto: b[2], duracao: 4 }));
     add(9, 5, 'frase', { texto: T.msg, duracao: 4 });

@@ -8,13 +8,13 @@
   const tem = (s) => s != null && String(s).trim() !== '';
 
   D.IA_PROVEDORES = {
-    site: { nome: '⭐ IA do site — grátis e sem chave (testa 5 IAs e troca sozinha)', tipo: 'site', semChave: true },
-    offline: { nome: '⭐ Assistente SSMA sem internet — instantâneo e sem limite', tipo: 'offline', semChave: true },
+    site: { nome: 'IA do site — grátis e sem chave (testa 5 IAs e troca sozinha)', tipo: 'site', semChave: true },
+    offline: { nome: 'Assistente SSMA sem internet — instantâneo e sem limite', tipo: 'offline', semChave: true },
     navegador: { nome: 'IA baixada no navegador — experimental (precisa de PC com placa de vídeo)', tipo: 'webllm', semChave: true, modelo: 'Qwen2.5-3B-Instruct-q4f16_1-MLC',
       modelos: { 'Qwen2.5-3B-Instruct-q4f16_1-MLC': 'Leve — Qwen 2.5 3B (baixa ~2 GB, PC comum)', 'Qwen2.5-7B-Instruct-q4f16_1-MLC': 'Melhor — Qwen 2.5 7B (baixa ~5 GB, precisa de placa de vídeo)', 'Llama-3.2-3B-Instruct-q4f16_1-MLC': 'Alternativa — Llama 3.2 3B (~2 GB)' } },
-    ollama: { nome: '🆓 Ollama no seu computador — grátis e sem limite', tipo: 'openai', semChave: true, url: 'http://localhost:11434/v1/chat/completions', urlEditavel: true, modelo: 'qwen2.5:7b', site: 'https://ollama.com/download' },
-    lmstudio: { nome: '🆓 LM Studio no seu computador — grátis e sem limite', tipo: 'openai', semChave: true, url: 'http://localhost:1234/v1/chat/completions', urlEditavel: true, modelo: '', site: 'https://lmstudio.ai' },
-    gemini: { nome: '🏆 Google Gemini Flash (o mais novo) — a IA grátis mais forte, com chave grátis e limite diário', tipo: 'gemini', modelo: 'gemini-flash-latest', site: 'https://aistudio.google.com/apikey' },
+    ollama: { nome: 'Ollama no seu computador — grátis e sem limite', tipo: 'openai', semChave: true, url: 'http://localhost:11434/v1/chat/completions', urlEditavel: true, modelo: 'qwen2.5:7b', site: 'https://ollama.com/download' },
+    lmstudio: { nome: 'LM Studio no seu computador — grátis e sem limite', tipo: 'openai', semChave: true, url: 'http://localhost:1234/v1/chat/completions', urlEditavel: true, modelo: '', site: 'https://lmstudio.ai' },
+    gemini: { nome: 'Google Gemini Flash (o mais novo) — a IA grátis mais forte, com chave grátis e limite diário', tipo: 'gemini', modelo: 'gemini-flash-latest', site: 'https://aistudio.google.com/apikey' },
     groq: { nome: 'Groq — grátis com limite', tipo: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', modelo: '', site: 'https://console.groq.com/keys', dicaModelo: 'copie o nome de um modelo em console.groq.com/docs/models' },
     mistral: { nome: 'Mistral — grátis com limite', tipo: 'openai', url: 'https://api.mistral.ai/v1/chat/completions', modelo: 'mistral-small-latest', site: 'https://console.mistral.ai/api-keys' },
     openrouter: { nome: 'OpenRouter — centenas de modelos (alguns grátis, com limite)', tipo: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', modelo: 'openrouter/auto', site: 'https://openrouter.ai/keys', dicaModelo: 'modelos grátis terminam em “:free” (veja openrouter.ai/models)' },
@@ -24,7 +24,7 @@
     outro: { nome: 'Outro serviço compatível com OpenAI (xAI Grok, Together, Perplexity…)', tipo: 'openai', url: '', urlEditavel: true, modelo: '', site: '' }
   };
   D.IA_IMAGEM = {
-    site: { nome: '⭐ IA do site — grátis, sem chave', modelo: 'flux' },
+    site: { nome: 'IA do site — grátis, sem chave', modelo: 'flux' },
     gemini: { nome: 'Google Gemini “Nano Banana”', modelo: 'gemini-3.1-flash-lite-image' },
     openai: { nome: 'ChatGPT Imagens (OpenAI)', modelo: 'gpt-image-2.6-flare' },
     nenhum: { nome: 'Não usar IA para imagens' }
@@ -55,7 +55,7 @@
     const cfg = D.iaConfig();
     const prov = D.IA_PROVEDORES[cfg.provedor] ? cfg.provedor : 'gemini';
     const P = D.IA_PROVEDORES[prov];
-    if (!P.semChave && !tem(cfg.chave)) { const e = new Error('Configure a IA primeiro (menu “✨ IA”).'); e.semChave = true; throw e; }
+    if (!P.semChave && !tem(cfg.chave)) { const e = new Error('Configure a IA primeiro (menu “IA”).'); e.semChave = true; throw e; }
     const modelo = tem(cfg.modelo) ? cfg.modelo.trim() : P.modelo;
     if (P.tipo === 'site') return chamarSite(sistema, usuario, sinal);
     if (P.tipo === 'offline') { const e = new Error('offline'); e.fallback = true; throw e; }
@@ -88,9 +88,9 @@
     try { corpo = await r.json(); } catch (e) { /* ok */ }
     if (!r.ok) {
       const det = corpo && (corpo.error && (corpo.error.message || corpo.error.type)) || '';
-      if (r.status === 400 && /api key|API_KEY/i.test(det)) throw new Error('A chave de API não é válida. Confira em “✨ IA”.');
-      if (r.status === 401 || r.status === 403) throw new Error('A chave de API foi recusada (inválida ou sem permissão). Confira em “✨ IA”.');
-      if (r.status === 404) throw new Error(`O modelo “${modelo}” não foi encontrado. Em “✨ IA”, deixe o campo Modelo vazio para usar o padrão.`);
+      if (r.status === 400 && /api key|API_KEY/i.test(det)) throw new Error('A chave de API não é válida. Confira em “IA”.');
+      if (r.status === 401 || r.status === 403) throw new Error('A chave de API foi recusada (inválida ou sem permissão). Confira em “IA”.');
+      if (r.status === 404) throw new Error(`O modelo “${modelo}” não foi encontrado. Em “IA”, deixe o campo Modelo vazio para usar o padrão.`);
       if (r.status === 429) throw new Error('Limite de uso da IA atingido. Espere alguns minutos e tente de novo.');
       if (r.status >= 500) throw new Error('O serviço de IA está instável agora. Tente de novo em instantes.');
       throw new Error('A IA recusou o pedido: ' + (det || 'erro ' + r.status));
@@ -169,8 +169,8 @@
 
   async function chamarCompativel(P, cfg, modelo, sistema, usuario, sinal, comJson) {
     const url = ((P.urlEditavel && tem(cfg.url) ? cfg.url : P.url) || cfg.url || '').trim();
-    if (!url) throw new Error('Informe o endereço (URL) do serviço em “✨ IA”.');
-    if (!modelo) throw new Error('Informe o nome do modelo em “✨ IA”.');
+    if (!url) throw new Error('Informe o endereço (URL) do serviço em “IA”.');
+    if (!modelo) throw new Error('Informe o nome do modelo em “IA”.');
     const corpo = { model: modelo, messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }] };
     if (comJson) corpo.response_format = { type: 'json_object' };
     let r;
@@ -178,7 +178,7 @@
       r = await fetch(url, { method: 'POST', signal: sinal, headers: Object.assign({ 'Content-Type': 'application/json' }, tem(cfg.chave) ? { Authorization: 'Bearer ' + cfg.chave.trim() } : {}, url.indexOf('openrouter.ai') >= 0 ? { 'HTTP-Referer': location.origin === 'null' ? 'https://localhost' : location.origin, 'X-Title': 'Gerador de Apresentacoes SSMA' } : {}), body: JSON.stringify(corpo) });
     } catch (e) {
       if (e.name === 'AbortError') throw new Error('Cancelado.');
-      if (P.semChave) throw new Error('Não consegui falar com a IA do seu computador. Confira se o programa (Ollama ou LM Studio) está aberto e liberado para o site (veja o passo a passo em “✨ IA”).');
+      if (P.semChave) throw new Error('Não consegui falar com a IA do seu computador. Confira se o programa (Ollama ou LM Studio) está aberto e liberado para o site (veja o passo a passo em “IA”).');
       throw new Error('Não consegui falar com a IA. Verifique a internet. Se for “Outro”, confira a URL; alguns serviços não aceitam chamadas direto do navegador.');
     }
     let j = null;
@@ -186,9 +186,9 @@
     if (!r.ok) {
       const det = (j && j.error && (j.error.message || j.error)) || '';
       if (r.status === 400 && comJson && /response_format|json/i.test(String(det))) return chamarCompativel(P, cfg, modelo, sistema, usuario, sinal, false);
-      if (r.status === 401 || r.status === 403) throw new Error('A chave de API foi recusada (inválida ou sem permissão). Confira em “✨ IA”.');
+      if (r.status === 401 || r.status === 403) throw new Error('A chave de API foi recusada (inválida ou sem permissão). Confira em “IA”.');
       if (r.status === 402) throw new Error('A conta do serviço de IA está sem crédito.');
-      if (r.status === 404) throw new Error(`O modelo “${modelo}” não foi encontrado. Confira o nome em “✨ IA”.`);
+      if (r.status === 404) throw new Error(`O modelo “${modelo}” não foi encontrado. Confira o nome em “IA”.`);
       if (r.status === 429) throw new Error('Limite de uso da IA atingido. Espere alguns minutos e tente de novo.');
       throw new Error('A IA recusou o pedido: ' + (String(det) || 'erro ' + r.status));
     }
@@ -199,7 +199,7 @@
   let motor = null, motorModelo = '';
   D.iaProgresso = null; // a tela pode mostrar o progresso do download
   async function chamarNavegador(modelo, sistema, usuario, sinal) {
-    if (!navigator.gpu) throw new Error('Este navegador ou computador não tem WebGPU, necessário para a IA no navegador. Use o Chrome ou o Edge atualizados, ou escolha outra opção em “✨ IA” (ex.: Gemini, grátis com limite).');
+    if (!navigator.gpu) throw new Error('Este navegador ou computador não tem WebGPU, necessário para a IA no navegador. Use o Chrome ou o Edge atualizados, ou escolha outra opção em “IA” (ex.: Gemini, grátis com limite).');
     let lib = window.DSS_WEBLLM;
     if (!lib) {
       try { lib = await import('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm'); }
@@ -210,7 +210,7 @@
       try {
         motor = await lib.CreateMLCEngine(modelo, { initProgressCallback: prog }, { context_window_size: 8192 });
         motorModelo = modelo;
-      } catch (e) { motor = null; throw new Error('Não deu para iniciar a IA no navegador (memória de vídeo insuficiente?). Tente o modelo “Leve” ou outra opção em “✨ IA”. Detalhe: ' + (e.message || e)); }
+      } catch (e) { motor = null; throw new Error('Não deu para iniciar a IA no navegador (memória de vídeo insuficiente?). Tente o modelo “Leve” ou outra opção em “IA”. Detalhe: ' + (e.message || e)); }
     }
     if (D.iaProgresso) D.iaProgresso('A IA do navegador está escrevendo… (em computadores comuns pode levar alguns minutos)');
     if (sinal) sinal.addEventListener('abort', () => { try { motor.interruptGenerate(); } catch (e) { /* ok */ } });
@@ -415,7 +415,7 @@ ${FORMATO_JSON(true)}`;
     const T = D.acharTema(pergunta);
     if (!T) return { texto: 'Sem internet, eu só consigo responder sobre os temas de segurança da base do Assistente SSMA (' + D.temasConhecidos().slice(0, 12).join(', ') + '…). Conecte-se à internet para pesquisar qualquer assunto, ou use os botões de pesquisa abaixo.', fontes: [], fonte: 'Assistente SSMA (sem internet)' };
     const li = (a) => a.map((x) => '- ' + (Array.isArray(x) ? x.filter(Boolean).join(': ') : x)).join('\n');
-    return { texto: `## ${T.nome}\n\n**Mensagem principal:** ${T.msg}\n\n### Riscos\n${li([T.risco[1]])}\n\n### O que fazer\n${li(T.passos[1].map((b) => b.filter ? b.filter(Boolean).join(' — ') : b))}\n\n### Dicas\n${li(T.dicas[1])}\n\n### Errado x certo\n${li(T.errado.map((x) => '❌ ' + x))}\n${li(T.certo.map((x) => '✅ ' + x))}`, fontes: [], fonte: 'Assistente SSMA (sem internet)' };
+    return { texto: `## ${T.nome}\n\n**Mensagem principal:** ${T.msg}\n\n### Riscos\n${li([T.risco[1]])}\n\n### O que fazer\n${li(T.passos[1].map((b) => b.filter ? b.filter(Boolean).join(' — ') : b))}\n\n### Dicas\n${li(T.dicas[1])}\n\n### Errado x certo\n${li(T.errado.map((x) => '❌ ' + x))}\n${li(T.certo.map((x) => '' + x))}`, fontes: [], fonte: 'Assistente SSMA (sem internet)' };
   };
 
   /* ---------------- narração (voz lendo o texto das cenas) ---------------- */
@@ -635,13 +635,13 @@ Responda SOMENTE com JSON: {"tema":"...","figura":"...","cenas":[{"modelo":"..."
   };
   D.iaGerarImagem = async function (descricao, estilo, cores, sinal) {
     const c = D.iaConfig();
-    if (c.img === 'nenhum') throw new Error('A geração de imagens está desligada em “✨ IA”.');
+    if (c.img === 'nenhum') throw new Error('A geração de imagens está desligada em “IA”.');
     const prompt = `${ESTILO_EN[estilo] || ESTILO_EN.foto}. Wide 16:9 landscape image for a workplace safety presentation slide. Scene: ${descricao}
 Color accents: ${cores}. Show correct safety behavior and proper PPE when people appear. No text, no letters, no numbers, no logos, no brand names, no license plates, no recognizable real people.`;
     if (c.img === 'site') return imagemSite(prompt, c.imgModelo, sinal);
     const prov = c.img === 'openai' ? 'openai' : 'gemini';
     const chave = D.chaveDe(prov);
-    if (!tem(chave)) { const e = new Error(`Para gerar imagens com ${D.IA_IMAGEM[prov].nome}, cadastre a chave desse serviço em “✨ IA”.`); e.semChave = true; throw e; }
+    if (!tem(chave)) { const e = new Error(`Para gerar imagens com ${D.IA_IMAGEM[prov].nome}, cadastre a chave desse serviço em “IA”.`); e.semChave = true; throw e; }
     const modelo = tem(c.imgModelo) ? c.imgModelo.trim() : D.IA_IMAGEM[prov].modelo;
     let r, j;
     const falha = (e) => { if (e.name === 'AbortError') throw new Error('Cancelado.'); throw new Error('Não consegui falar com o serviço de imagens. Verifique a internet.'); };
@@ -671,9 +671,9 @@ Color accents: ${cores}. Show correct safety behavior and proper PPE when people
   };
   function erroImagem(st, det, modelo) {
     det = det || '';
-    if (st === 400 && /api key/i.test(det)) throw new Error('A chave de API não é válida. Confira em “✨ IA”.');
+    if (st === 400 && /api key/i.test(det)) throw new Error('A chave de API não é válida. Confira em “IA”.');
     if (st === 401 || st === 403) throw new Error('A chave foi recusada para gerar imagens. Em alguns serviços, gerar imagem exige faturamento (cartão) ativado.');
-    if (st === 404) throw new Error(`O modelo de imagem “${modelo}” não foi encontrado. Em “✨ IA”, confira o nome do modelo de imagem.`);
+    if (st === 404) throw new Error(`O modelo de imagem “${modelo}” não foi encontrado. Em “IA”, confira o nome do modelo de imagem.`);
     if (st === 429) throw new Error('Limite de uso atingido. No plano gratuito, gerar imagem pode não estar liberado: ative o faturamento ou tente mais tarde.');
     throw new Error('O serviço de imagens recusou o pedido: ' + (det || 'erro ' + st));
   }

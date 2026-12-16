@@ -207,9 +207,9 @@
       o = o || {};
       return `<div class="f up"><span>${rot}</span><div class="up-row">${v ? `<img class="up-mini" src="${v}" alt="">` : '<div class="up-mini vazio">sem arquivo</div>'}
 <label class="btn sec pq">Enviar…<input type="file" hidden accept="${o.accept || 'image/*'}" data-up="${b}" data-kind="${o.kind || 'foto'}"></label>
-${o.kind === 'foto' ? `<button class="btn pq" data-act="ia-imagem" data-b="${b}" type="button">✨ Gerar com IA</button>` : ''}
-${o.kind !== 'logo' ? `<button class="btn sec pq" data-act="galeria-img" data-b="${b}" type="button">🖼️ Galeria</button>` : ''}
-${v && /^data:image/.test(v) ? `<button class="btn sec pq" data-act="editar-img" data-b="${b}" type="button">✏️ Editar</button>` : ''}
+${o.kind === 'foto' ? `<button class="btn pq" data-act="ia-imagem" data-b="${b}" type="button">Gerar com IA</button>` : ''}
+${o.kind !== 'logo' ? `<button class="btn sec pq" data-act="galeria-img" data-b="${b}" type="button">Galeria</button>` : ''}
+${v && /^data:image/.test(v) ? `<button class="btn sec pq" data-act="editar-img" data-b="${b}" type="button">Editar</button>` : ''}
 ${v ? `<button class="btn link pq" data-act="rm-img" data-b="${b}">Remover</button>` : ''}</div>${o.dica ? `<small>${o.dica}</small>` : ''}</div>`;
     }
   };
@@ -243,7 +243,7 @@ ${v ? `<button class="btn link pq" data-act="rm-img" data-b="${b}">Remover</butt
     return new Promise((res) => {
       const el = document.createElement('div');
       el.className = 'ocupado';
-      el.innerHTML = `<form class="ocupado-box img-box"><b>✨ Gerar imagem com IA</b>
+      el.innerHTML = `<form class="ocupado-box img-box"><b>Gerar imagem com IA</b>
 <label class="f"><span>Descreva a imagem</span><textarea rows="4" name="d">${esc(inicial)}</textarea></label>
 <label class="f"><span>Estilo</span><select name="e">${Object.entries(D.ESTILOS_IMAGEM).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select></label>
 <small>A imagem sai sem textos, logotipos ou pessoas reais identificáveis. Confira antes de usar.</small>
@@ -280,7 +280,7 @@ ${v ? `<button class="btn link pq" data-act="rm-img" data-b="${b}">Remover</butt
     const c = D.iaConfig();
     const P = D.IA_PROVEDORES[c.provedor] || {};
     return `<div class="ia-escolha" id="ia-escolha">
-<label class="f mini ia-prov"><span>IA (grátis, sem chave)</span><select id="ia-prov">${Object.entries(D.IA_PROVEDORES).filter(([k]) => ['site', 'offline'].includes(k) || k === c.provedor).map(([k, v]) => `<option value="${k}"${k === c.provedor ? ' selected' : ''}>${esc(v.nome.replace(/^⭐\s*/, ''))}</option>`).join('')}</select></label>
+<label class="f mini ia-prov"><span>IA (grátis, sem chave)</span><select id="ia-prov">${Object.entries(D.IA_PROVEDORES).filter(([k]) => ['site', 'offline'].includes(k) || k === c.provedor).map(([k, v]) => `<option value="${k}"${k === c.provedor ? ' selected' : ''}>${esc(v.nome.replace(/^\s*/, ''))}</option>`).join('')}</select></label>
 ${P.semChave ? '' : `<label class="f mini ia-chave"><span>Chave de API ${P.site ? `<a href="${P.site}" target="_blank" rel="noopener">(pegar chave)</a>` : ''}</span><input type="password" id="ia-chave" value="${esc(c.chave)}" placeholder="Cole aqui a chave" autocomplete="off" spellcheck="false"></label>`}
 ${P.urlEditavel ? `<label class="f mini ia-url"><span>Endereço</span><input id="ia-url" value="${esc(c.url || P.url || '')}" placeholder="https://…/v1/chat/completions"></label>` : ''}
 ${P.tipo === 'openai' && !P.modelo ? `<label class="f mini"><span>Modelo</span><input id="ia-modelo" value="${esc(c.modelo)}" placeholder="nome do modelo"></label>` : ''}
@@ -295,7 +295,7 @@ ${P.tipo === 'openai' && !P.modelo ? `<label class="f mini"><span>Modelo</span><
       const prov = e.target.value;
       D.iaSalvarConfig({ provedor: prov, chave: D.chaveDe(prov), modelo: '', url: '' });
       redesenhar();
-      toast('IA trocada para: ' + D.IA_PROVEDORES[prov].nome.replace(/^⭐\s*/, ''));
+      toast('IA trocada para: ' + D.IA_PROVEDORES[prov].nome.replace(/^\s*/, ''));
     });
     const salvar = () => {
       const o = { provedor: D.iaConfig().provedor };
@@ -329,7 +329,7 @@ ${P.tipo === 'openai' && !P.modelo ? `<label class="f mini"><span>Modelo</span><
     }[c.provedor] || (P.site ? `<p>Crie a chave em <a href="${P.site}" target="_blank" rel="noopener">${P.site.replace('https://', '')}</a>, cole aqui e clique em <b>Testar conexão</b>.${P.dicaModelo ? ' Modelo: ' + P.dicaModelo + '.' : ''}</p>` : '<p>Informe a URL do endpoint <code>/chat/completions</code>, a chave e o nome do modelo do serviço.</p>');
     const img = D.IA_IMAGEM[c.img] ? c.img : 'gemini';
     app.innerHTML = `<div class="pagina"><section class="painel" style="max-width:860px">
-<h2>✨ Configurar a IA</h2>
+<h2>Configurar a IA</h2>
 <p class="sub">O site já vem com IA <b>grátis e sem chave</b>: não precisa configurar nada. Esta página é só para opções avançadas.</p>
 <form id="form-ia" class="grade">
 <label class="f"><span>Serviço de IA para textos</span><select data-b="provedor">
@@ -377,7 +377,7 @@ ${F.inp('Modelo de imagem (opcional, vazio = ' + D.IA_IMAGEM[img].modelo + ')', 
         const st = $('#ia-status'); st.className = 'ia-st'; st.textContent = 'Testando…';
         D.iaProgresso = (m) => { st.textContent = m; };
         try { const msg = await D.iaTestar(); st.className = 'ia-st ok'; st.textContent = msg; }
-        catch (err) { st.className = 'ia-st erro'; st.textContent = '✕ ' + (err.message || err); }
+        catch (err) { st.className = 'ia-st erro'; st.textContent = '× ' + (err.message || err); }
         finally { D.iaProgresso = null; }
       }
     };
@@ -437,7 +437,7 @@ ${F.inp('Modelo de imagem (opcional, vazio = ' + D.IA_IMAGEM[img].modelo + ')', 
     <a class="capa-cta" href="#ia-criar" data-rolar="1"><span class="capa-chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>COMEÇAR AGORA</a>
   </div>
   <div class="capa-pontos" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
-  <div class="capa-atalhos"><a href="#ia-criar" data-rolar="1" title="Nova DSS">📋</a><a href="#/animacao" title="Vídeo animado">🎬</a><a href="#/reels" title="Reels">📱</a></div>
+  <div class="capa-atalhos"><a href="#ia-criar" data-rolar="1" title="Nova DSS"></a><a href="#/animacao" title="Vídeo animado"></a><a href="#/reels" title="Reels"></a></div>
 </section>
 
 <section class="ia-box clara" id="ia-criar"><svg class="cromo" viewBox="0 0 1200 520" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
@@ -449,23 +449,23 @@ ${F.inp('Modelo de imagem (opcional, vazio = ' + D.IA_IMAGEM[img].modelo + ')', 
 <path d="M820 -60 C 1040 70, 1080 320, 930 580" fill="none" stroke="url(#cr2)" stroke-width="10" stroke-linecap="round" opacity=".7"/>
 <path d="M1240 120 C 1120 180, 1080 260, 1110 400 S 1220 520, 1260 540" fill="none" stroke="url(#cr1)" stroke-width="22" stroke-linecap="round" opacity=".85"/>
 <circle cx="1135" cy="70" r="3" fill="#fff" opacity=".8"/><circle cx="690" cy="40" r="2" fill="#fff" opacity=".5"/></svg>
-  <div class="eyebrow">✨ Criar com IA</div>
+  <div class="eyebrow">Criar com IA</div>
   <h1>Diga o tema. A IA monta a apresentação.</h1>
   <form id="form-ia-gerar">
   <textarea id="ia-pedido" rows="3" placeholder="Ex.: DSS sobre fadiga ao volante para motoristas de carga perigosa, foco em pausas e sinais de sono.&#10;Ex.: Treinamento de 12 slides sobre uso correto de EPI para novos ajudantes."></textarea>
-  <div class="ia-foto"><label class="btn sec pq">📷 Foto de referência (opcional)<input type="file" hidden accept="image/*" id="ia-foto-in"></label><button type="button" class="btn link pq" id="ia-foto-gal">🖼️ Da galeria</button><span id="ia-foto-prev"></span>
+  <div class="ia-foto"><label class="btn sec pq">Foto de referência (opcional)<input type="file" hidden accept="image/*" id="ia-foto-in"></label><button type="button" class="btn link pq" id="ia-foto-gal">Da galeria</button><span id="ia-foto-prev"></span>
   <small class="dica">Mande uma foto e a IA cria os slides de acordo com ela: o assunto, a capa e até as cores.</small></div>
   <div class="ia-opcoes">
-    <div class="seg"><label><input type="radio" name="ia-modo" value="dss" checked><span>DSS</span></label><label><input type="radio" name="ia-modo" value="livre"><span>Apresentação livre</span></label><label><input type="radio" name="ia-modo" value="video"><span>🎬 Vídeo animado</span></label><label><input type="radio" name="ia-modo" value="reels"><span>📱 Reels</span></label></div>
+    <div class="seg"><label><input type="radio" name="ia-modo" value="dss" checked><span>DSS</span></label><label><input type="radio" name="ia-modo" value="livre"><span>Apresentação livre</span></label><label><input type="radio" name="ia-modo" value="video"><span>Vídeo animado</span></label><label><input type="radio" name="ia-modo" value="reels"><span>Reels</span></label></div>
     <span class="ia-dss">${F.sel('Semana', 'semN', semanaOpcoes, '', { cls: 'mini' })}${F.sel('Mês', 'mes', mesOpcoes, hoje.getMonth(), { cls: 'mini' })}${F.inp('Ano', 'ano', hoje.getFullYear(), { type: 'number', cls: 'mini' })}${F.sel('Tipo', 'tipo', tipoOpcoes, 'auto', { cls: 'mini' })}</span>
     <span class="ia-livre" hidden>${F.sel('Visual', 'visual', visualOpcoes(), 'auto', { cls: 'mini' })}</span>
     ${F.sel('⏱ Duração', 'dur', Object.assign({ '': 'Automática' }, D.DURACOES), '', { cls: 'mini' })}
     ${F.inp('Nº de slides', 'qtd', '', { type: 'number', ph: 'auto', cls: 'mini', attr: 'min="3" max="60"' })}
-    <label class="chk ia-anim"><input type="checkbox" id="ia-com-anim" checked> 🎬 Também criar a animação em vídeo</label>
-    <span class="ia-anim-nota">🎞️ Os slides já saem animados: no ▶ Apresentar e no PowerPoint.</span>
+    <label class="chk ia-anim"><input type="checkbox" id="ia-com-anim" checked> Também criar a animação em vídeo</label>
+    <span class="ia-anim-nota">Os slides já saem animados: no ▶ Apresentar e no PowerPoint.</span>
   </div>
   ${seletorIA()}
-  <div class="acoes"><button class="btn grande" type="submit">✨ Gerar com IA</button>
+  <div class="acoes"><button class="btn grande" type="submit">Gerar com IA</button>
   <span class="dica">A IA escreve tudo; você revisa e coloca os números reais.</span></div>
   </form>
 </section>
@@ -534,7 +534,7 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
         $('.ia-anim', fi).style.display = v === 'video' ? 'none' : '';
         $('[data-b=qtd]', fi).closest('.f').style.display = v === 'video' ? 'none' : '';
         $('#ia-pedido').placeholder = v === 'video' ? 'Ex.: vídeo de 40 segundos sobre checklist antes de sair com o caminhão-tanque' : 'Ex.: DSS sobre fadiga ao volante para motoristas de carga perigosa, foco em pausas e sinais de sono.\nEx.: Treinamento de 12 slides sobre uso correto de EPI para novos ajudantes.';
-        $('#form-ia-gerar button[type=submit]').textContent = v === 'video' ? '🎬 Gerar vídeo com IA' : '✨ Gerar com IA';
+        $('#form-ia-gerar button[type=submit]').textContent = v === 'video' ? 'Gerar vídeo com IA' : 'Gerar com IA';
       }
     });
     let fotoRef = '';
@@ -561,7 +561,7 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
           const an = D.normalizarAnim({ tema: r.tema, cenas: r.cenas, logo: padroes.logo, figura: r.figura });
           if (dur) D.ajustarDuracaoAnim(an, dur);
           await Store.gravar(an);
-          toast('Vídeo montado! Confira com ▶ Play e clique em “🎬 Exportar vídeo” para baixar.', '', 7000);
+          toast('Vídeo montado! Confira com ▶ Play e clique em “Exportar vídeo” para baixar.', '', 7000);
           location.hash = '#/anim/' + an.id;
         } catch (err) { erroIA(err); } finally { ocv.fim(); }
         return;
@@ -581,7 +581,7 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
           p.animacaoId = an.id;
         }
         await Store.gravar(p);
-        if (p.animacaoId) setTimeout(() => toast('A animação em vídeo também foi criada: botão “🎬 Animação”, no topo do editor.', '', 7000), 6500);
+        if (p.animacaoId) setTimeout(() => toast('A animação em vídeo também foi criada: botão “Animação”, no topo do editor.', '', 7000), 6500);
         if (D.iaUltimaFonte === 'assistente' && p._foraDaBase) toast('Pronto! Esse tema não está na base do Assistente SSMA: montei com textos gerais. Ajuste os detalhes e complete os campos [PREENCHER].', 'aviso', 9000);
         else toast('Pronto! Revise os textos e complete os campos [PREENCHER].', '', 6000);
         location.hash = '#/editar/' + p.id;
@@ -706,7 +706,7 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
 <a class="btn sec" href="#/apresentar/${esc(p.id)}">▶ Apresentar</a>
 ${menuBaixar()}
 <button class="btn sec" data-act="link">Copiar link</button>
-<a class="btn sec" href="#/inicio/${esc(p.id)}">Refazer com outros parâmetros</a><button class="btn sec" data-act="criar-anim">🎬 Criar animação</button></div></div>
+<a class="btn sec" href="#/inicio/${esc(p.id)}">Refazer com outros parâmetros</a><button class="btn sec" data-act="criar-anim">Criar animação</button></div></div>
 ${blocoAvisos(av)}
 <div class="grade-previa">${all.map((_, i) => `<figure><div class="gp-n">${i + 1}</div>${D.caixaSlide(D.renderSlide(p, i))}</figure>`).join('')}</div>
 </section></div>`;
@@ -750,7 +750,7 @@ ${blocoAvisos(av)}
     while (p.imgPendentes.length) {
       if (filaDss !== token || ed.p !== p) return;
       const item = p.imgPendentes[0];
-      const st = $('#ed-salvo'); if (st) st.textContent = `🎨 Criando imagens do tema (${feitas + 1}/${total})…`;
+      const st = $('#ed-salvo'); if (st) st.textContent = `Criando imagens do tema (${feitas + 1}/${total})…`;
       try {
         const fig = D.figuraDoProjeto(p);
         const url = await D.iaGerarImagem(`${D.FIGURA_EN[fig] || ''}. ${item.desc}`, 'foto', `${D.visual(p).escuro} and ${D.visual(p).acento}`);
@@ -785,7 +785,7 @@ ${blocoAvisos(av)}
     const p = ed.p;
     app.innerHTML = `<div class="ed">
 <div class="ed-top"><div class="ed-tit"><span class="tag">${esc(rotuloTipo(p))}</span><b id="ed-tema">${esc(p.tema || 'Sem tema')}</b><span class="salvo" id="ed-salvo">Salvo ✓</span></div>
-<div class="acoes"><button class="btn sec pq" data-act="anim-dss">🎬 Animação</button><a class="btn sec pq" href="#/previa/${esc(p.id)}">Ver todos os slides</a><a class="btn sec pq" href="#/apresentar/${esc(p.id)}">▶ Apresentar</a>
+<div class="acoes"><button class="btn sec pq" data-act="anim-dss">Animação</button><a class="btn sec pq" href="#/previa/${esc(p.id)}">Ver todos os slides</a><a class="btn sec pq" href="#/apresentar/${esc(p.id)}">▶ Apresentar</a>
 ${menuBaixar()}</div></div>
 <div class="ed-cols">
 <aside class="ed-esq">
@@ -793,7 +793,7 @@ ${menuBaixar()}</div></div>
   <div id="ed-painel"></div>
 </aside>
 <main class="ed-dir">
-  <div class="pv-nav"><button class="btn sec pq" data-act="ant">◀</button><span id="pv-pos"></span><button class="btn sec pq" data-act="prox">▶</button><button class="btn sec pq" data-act="ver-anim" title="Mostra como o slide entra no modo Apresentar">✨ Ver animação</button></div>
+  <div class="pv-nav"><button class="btn sec pq" data-act="ant">◀</button><span id="pv-pos"></span><button class="btn sec pq" data-act="prox">▶</button><button class="btn sec pq" data-act="ver-anim" title="Mostra como o slide entra no modo Apresentar">Ver animação</button></div>
   <div id="pv-main" class="pv-main"></div>
   <div id="ed-avisos"></div>
   <div id="ed-thumbs" class="thumbs"></div>
@@ -811,7 +811,7 @@ ${menuBaixar()}</div></div>
     el.innerHTML = ed.aba === 'dados' ? painelDados() : ed.aba === 'quiz' ? painelQuiz() : painelSlides();
   }
 
-  const botaoFalasIA = () => `<div class="ia-linha"><button class="btn sec pq" data-act="ia-falas">✨ Escrever as falas de todos os slides com IA</button></div>`;
+  const botaoFalasIA = () => `<div class="ia-linha"><button class="btn sec pq" data-act="ia-falas">Escrever as falas de todos os slides com IA</button></div>`;
   function painelDados() {
     const p = ed.p;
     if (p.modo === 'livre') {
@@ -850,7 +850,7 @@ ${botaoFalasIA()}
     const q = ed.p.quiz;
     return `<div class="campos"><h3>Quiz (3 perguntas)</h3>
 <small class="dica">Vai para o Word com espaço para nome, filial e data, e o gabarito numa página separada. Marque a bolinha da alternativa correta.</small>
-<div class="acoes"><button class="btn pq" data-act="ia-quiz">✨ Gerar quiz com IA</button><button class="btn sec pq" data-act="sugerir-quiz">Sugerir sem IA</button></div>
+<div class="acoes"><button class="btn pq" data-act="ia-quiz">Gerar quiz com IA</button><button class="btn sec pq" data-act="sugerir-quiz">Sugerir sem IA</button></div>
 <small class="dica">A sugestão usa a mensagem principal, o passo a passo e os cards. Revise antes de usar.</small>
 ${q.map((x, n) => `<div class="bloco"><b class="c-navy">Pergunta ${n + 1}</b>${F.area('Enunciado', `proj:quiz.${n}.pergunta`, x.pergunta, { rows: 2 })}
 ${x.alternativas.map((a, k) => `<div class="alt"><input type="radio" name="q${n}" data-b="proj:quiz.${n}.correta" value="${k}" ${+x.correta === k ? 'checked' : ''} title="Marcar como correta"><span>${'abcd'[k]})</span><input data-b="proj:quiz.${n}.alternativas.${k}" value="${esc(a)}" placeholder="Alternativa ${'abcd'[k]}"></div>`).join('')}</div>`).join('')}
@@ -865,7 +865,7 @@ ${x.alternativas.map((a, k) => `<div class="alt"><input type="radio" name="q${n}
       const nome = i === 0 ? 'Capa' : fixo ? 'Encerramento' : (D.formatosDo(p)[s.formato] || D.FORMATOS[s.formato]);
       const tit = i === 0 ? p.tema : fixo ? 'Obrigado(a)' : (s.titulo || s.frase || '');
       return `<div class="sl-item${i === ed.sel ? ' sel' : ''}" data-act="sel" data-i="${i}"><span class="sl-n">${i + 1}</span><span class="sl-txt"><small>${esc(nome)}</small><b>${esc(tit || '—')}</b></span>
-${fixo ? '' : `<span class="sl-acts"><button title="Subir" data-act="subir" data-i="${i}">↑</button><button title="Descer" data-act="descer" data-i="${i}">↓</button><button title="Duplicar" data-act="dup" data-i="${i}">⧉</button><button title="Excluir" data-act="del" data-i="${i}">✕</button></span>`}</div>`;
+${fixo ? '' : `<span class="sl-acts"><button title="Subir" data-act="subir" data-i="${i}">↑</button><button title="Descer" data-act="descer" data-i="${i}">↓</button><button title="Duplicar" data-act="dup" data-i="${i}">⧉</button><button title="Excluir" data-act="del" data-i="${i}">×</button></span>`}</div>`;
     }).join('');
     const ultimo = p.slides[p.slides.length - 1];
     const fmts = D.formatosDo(p);
@@ -922,7 +922,7 @@ ${F.inp('E-mail', 'proj:contato.email', p.contato.email, { ph: 'ssma@empresa.com
     }
     const s = slideAtual();
     let h = `<div class="campos-top"><h3>Slide ${ed.sel + 1}</h3>${contador()}</div>
-<div class="ia-refazer"><input id="ia-instr" placeholder="Opcional: o que mudar? Ex.: mais curto, em passo a passo…"><button class="btn pq" data-act="ia-refazer">✨ Refazer com IA</button></div>
+<div class="ia-refazer"><input id="ia-instr" placeholder="Opcional: o que mudar? Ex.: mais curto, em passo a passo…"><button class="btn pq" data-act="ia-refazer">Refazer com IA</button></div>
 ${F.sel('Formato do slide', 'slide:formato', D.formatosDo(p), s.formato, { rr: 1 })}
 ${F.inp('Sobretítulo (opcional — se vazio, usa o tema)', 'slide:sobretitulo', s.sobretitulo, { attr: 'maxlength="60"' })}`;
     const tit = (rot) => F.inp(rot || 'Título', 'slide:titulo', s.titulo, { attr: 'maxlength="80"' });
@@ -949,7 +949,7 @@ ${F.area('Legenda do número', 'slide:legenda', s.legenda, { rows: 2 })}${F.area
       case 'grafico':
         h += tit() + F.inp('Unidade dos valores (opcional)', 'slide:unidade', s.unidade, { ph: 'Ex.: ocorrências, %' }) +
           `<div class="tabela-ed"><div class="te-h"><span>Rótulo</span><span>Valor</span><span></span></div>${s.itens.map((it, j) => `<div class="te-l"><input data-b="slide:itens.${j}.rotulo" value="${esc(it.rotulo)}" placeholder="Ex.: Filial A"><input data-b="slide:itens.${j}.valor" value="${esc(it.valor)}" placeholder="nº" inputmode="decimal">
-${s.itens.length > 1 ? `<button class="btn link pq perigo" data-act="del-item" data-j="${j}">✕</button>` : '<span></span>'}</div>`).join('')}</div>
+${s.itens.length > 1 ? `<button class="btn link pq perigo" data-act="del-item" data-j="${j}">×</button>` : '<span></span>'}</div>`).join('')}</div>
 ${s.itens.length < D.LIMITES.itensGrafico ? '<button class="btn sec pq" data-act="add-item">+ Barra</button>' : ''}
 ${F.area('Observação abaixo do gráfico (opcional)', 'slide:frase', s.frase, { rows: 2 })}`;
         break;
@@ -959,9 +959,9 @@ ${F.area('Observação abaixo do gráfico (opcional)', 'slide:frase', s.frase, {
         break;
       case 'violacoes':
         h += tit() + `<small class="dica">Só a quantidade por tipo. Nada de nomes ou placas.</small>
-<div class="vt-ed" style="--cols:${s.filiais.length}"><div class="vt-row cab"><span>Tipo</span>${s.filiais.map((f, j) => `<span><input data-b="slide:filiais.${j}.nome" value="${esc(f.nome)}" placeholder="Filial ${j + 1}">${s.filiais.length > 1 ? `<button class="mini-x" data-act="del-filial" data-j="${j}" title="Remover filial">✕</button>` : ''}</span>`).join('')}<span></span></div>
+<div class="vt-ed" style="--cols:${s.filiais.length}"><div class="vt-row cab"><span>Tipo</span>${s.filiais.map((f, j) => `<span><input data-b="slide:filiais.${j}.nome" value="${esc(f.nome)}" placeholder="Filial ${j + 1}">${s.filiais.length > 1 ? `<button class="mini-x" data-act="del-filial" data-j="${j}" title="Remover filial">×</button>` : ''}</span>`).join('')}<span></span></div>
 ${s.tipos.map((t, r) => `<div class="vt-row"><span><input data-b="slide:tipos.${r}" value="${esc(t)}" placeholder="Tipo"></span>${s.filiais.map((f, j) => `<span><input data-b="slide:filiais.${j}.qtds.${r}" value="${esc(f.qtds[r])}" placeholder="nº" inputmode="numeric"></span>`).join('')}
-<span>${s.tipos.length > 1 ? `<button class="mini-x" data-act="del-tipo" data-j="${r}" title="Remover tipo">✕</button>` : ''}</span></div>`).join('')}</div>
+<span>${s.tipos.length > 1 ? `<button class="mini-x" data-act="del-tipo" data-j="${r}" title="Remover tipo">×</button>` : ''}</span></div>`).join('')}</div>
 <div class="acoes">${s.tipos.length < D.LIMITES.tipos ? '<button class="btn sec pq" data-act="add-tipo">+ Tipo</button>' : ''}${s.filiais.length < D.LIMITES.filiais ? '<button class="btn sec pq" data-act="add-filial">+ Filial</button>' : ''}</div>`;
         break;
       case 'secao':
@@ -988,8 +988,8 @@ ${s.blocos.length < 6 ? '<button class="btn sec pq" data-act="add-bloco">+ Etapa
         break;
       case 'tabela': {
         const t = s.tabela;
-        h += tit() + `<div class="tb-ed" style="--cols:${t.cab.length}"><div class="tb-row cab">${t.cab.map((c, k) => `<span><input data-b="slide:tabela.cab.${k}" value="${esc(c)}" placeholder="Coluna ${k + 1}">${t.cab.length > 1 ? `<button class="mini-x" data-act="del-col" data-j="${k}" title="Remover coluna">✕</button>` : ''}</span>`).join('')}<span></span></div>
-${t.linhas.map((l, r) => `<div class="tb-row">${l.map((c, k) => `<span><input data-b="slide:tabela.linhas.${r}.${k}" value="${esc(c)}"></span>`).join('')}<span>${t.linhas.length > 1 ? `<button class="mini-x" data-act="del-lin" data-j="${r}" title="Remover linha">✕</button>` : ''}</span></div>`).join('')}</div>
+        h += tit() + `<div class="tb-ed" style="--cols:${t.cab.length}"><div class="tb-row cab">${t.cab.map((c, k) => `<span><input data-b="slide:tabela.cab.${k}" value="${esc(c)}" placeholder="Coluna ${k + 1}">${t.cab.length > 1 ? `<button class="mini-x" data-act="del-col" data-j="${k}" title="Remover coluna">×</button>` : ''}</span>`).join('')}<span></span></div>
+${t.linhas.map((l, r) => `<div class="tb-row">${l.map((c, k) => `<span><input data-b="slide:tabela.linhas.${r}.${k}" value="${esc(c)}"></span>`).join('')}<span>${t.linhas.length > 1 ? `<button class="mini-x" data-act="del-lin" data-j="${r}" title="Remover linha">×</button>` : ''}</span></div>`).join('')}</div>
 <div class="acoes">${t.cab.length < 6 ? '<button class="btn sec pq" data-act="add-col">+ Coluna</button>' : ''}${t.linhas.length < 12 ? '<button class="btn sec pq" data-act="add-lin">+ Linha</button>' : ''}</div>`;
         break;
       }
@@ -1326,16 +1326,16 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
     return h.split(/\n{2,}/).map((b) => /^<(h3|h4|ul)/.test(b) ? b : '<p>' + b.replace(/\n/g, '<br>') + '</p>').join('');
   }
   function telaPesquisa() {
-    app.innerHTML = `<div class="pagina"><section class="ia-box pesq-topo"><div class="eyebrow">🔎 Pesquisa</div><h1>Pergunte qualquer coisa.</h1>
+    app.innerHTML = `<div class="pagina"><section class="ia-box pesq-topo"><div class="eyebrow">Pesquisa</div><h1>Pergunte qualquer coisa.</h1>
 <p class="sub-claro">Normas, procedimentos, estatísticas, ideias para DSS… A IA pesquisa e responde. Depois, dá para transformar a resposta em apresentação com um clique.</p></section>
 <section class="painel pesq"><div id="pq-conversa" class="pq-conversa">${pq.hist.length ? '' : `<div class="pq-sugestoes">${['O que a NR-20 exige no carregamento de combustíveis?', 'Quais as principais causas de acidentes com caminhão-tanque?', 'Como fazer uma boa análise de quase-acidente?', 'Ideias de DSS para dezembro'].map((t) => `<button type="button" class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>`}</div>
 <form id="pq-form" class="pq-form"><textarea id="pq-txt" rows="2" placeholder="Digite sua pergunta… (Enter envia, Shift+Enter quebra linha)"></textarea><button class="btn" type="submit">Perguntar</button></form>
 <div class="pq-externos" id="pq-ext"></div>
-<small class="dica">Usa a IA escolhida em “✨ IA”. Com a “IA do site”: grátis e sem chave. Com o Google Gemini (chave grátis), a resposta vem com busca no Google e fontes. Confira sempre as informações importantes na fonte oficial.</small></section></div>`;
+<small class="dica">Usa a IA escolhida em “IA”. Com a “IA do site”: grátis e sem chave. Com o Google Gemini (chave grátis), a resposta vem com busca no Google e fontes. Confira sempre as informações importantes na fonte oficial.</small></section></div>`;
     const conv = $('#pq-conversa');
     const desenhar = () => {
       if (!pq.hist.length) return;
-      conv.innerHTML = pq.hist.map((m, k) => m.role === 'user' ? `<div class="pq-msg eu">${esc(m.content)}</div>` : `<div class="pq-msg ia">${mdSimples(m.content)}${m.fontes && m.fontes.length ? `<div class="pq-fontes"><b>Fontes:</b> ${m.fontes.map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo || f.url)}</a>`).join(' · ')}</div>` : ''}<div class="pq-rodape"><small>${esc(m.fonte || '')}</small><button type="button" class="btn link pq" data-copiar="${k}">Copiar</button><button type="button" class="btn sec pq" data-virar="${k}">✨ Virar DSS</button><button type="button" class="btn sec pq" data-virar-livre="${k}">Virar apresentação</button></div></div>`).join('');
+      conv.innerHTML = pq.hist.map((m, k) => m.role === 'user' ? `<div class="pq-msg eu">${esc(m.content)}</div>` : `<div class="pq-msg ia">${mdSimples(m.content)}${m.fontes && m.fontes.length ? `<div class="pq-fontes"><b>Fontes:</b> ${m.fontes.map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.titulo || f.url)}</a>`).join(' · ')}</div>` : ''}<div class="pq-rodape"><small>${esc(m.fonte || '')}</small><button type="button" class="btn link pq" data-copiar="${k}">Copiar</button><button type="button" class="btn sec pq" data-virar="${k}">Virar DSS</button><button type="button" class="btn sec pq" data-virar-livre="${k}">Virar apresentação</button></div></div>`).join('');
       conv.scrollTop = conv.scrollHeight;
     };
     const externos = (q) => { const u = encodeURIComponent(q); $('#pq-ext').innerHTML = q ? `<span>Pesquisar também em:</span><a href="https://www.perplexity.ai/search?q=${u}" target="_blank" rel="noopener">Perplexity</a><a href="https://chatgpt.com/?q=${u}" target="_blank" rel="noopener">ChatGPT</a><a href="https://www.google.com/search?q=${u}&udm=50" target="_blank" rel="noopener">Google (Modo IA)</a><a href="https://scholar.google.com/scholar?q=${u}" target="_blank" rel="noopener">Google Acadêmico</a>` : ''; };
@@ -1378,7 +1378,7 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
     rl.roteiro = null; rl.fotos = [];
     const radios = (nome, opcoes, v) => `<div class="rl-opcoes">${Object.entries(opcoes).map(([k, t]) => `<label class="rl-op"><input type="radio" name="${nome}" value="${esc(k)}" ${k === v ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
     app.innerHTML = `<div class="pagina">
-<section class="ia-box rl-topo"><div class="eyebrow">📱 Reels animados da SSMA</div><h1>Reels vertical, pronto para Instagram e WhatsApp.</h1>
+<section class="ia-box rl-topo"><div class="eyebrow">Reels animados da SSMA</div><h1>Reels vertical, pronto para Instagram e WhatsApp.</h1>
 <p class="sub-claro">Vídeo 1080 × 1920, sem narração, com a logo em todas as cenas. Responda as perguntas, confira o roteiro e o site cria o vídeo.</p></section>
 <form id="form-reels" class="rl-passos">
 <section class="painel rl-passo"><div class="rl-n">1</div><div class="rl-corpo"><h2>Qual é o tema?</h2>
@@ -1398,7 +1398,7 @@ ${F.area('Frases obrigatórias (opcional, uma por linha)', 'frases', '', { rows:
 <div class="f up"><div class="up-row" id="rl-logo">${padroes.logo ? `<img class="up-mini" src="${padroes.logo}" alt="">` : '<div class="up-mini vazio">sem logo</div>'}
 <label class="btn sec pq">Enviar logo…<input type="file" hidden accept="image/*" id="rl-logo-in"></label></div><small>Aparece no canto superior esquerdo, numa placa clara, e grande em branco no encerramento.</small></div>
 ${seletorIA()}
-<div class="acoes" style="margin-top:14px"><button class="btn grande" type="submit">📝 Montar roteiro</button></div></div></section>
+<div class="acoes" style="margin-top:14px"><button class="btn grande" type="submit">Montar roteiro</button></div></div></section>
 </form>
 <section class="painel" id="rl-roteiro" hidden></section>
 </div>`;
@@ -1419,7 +1419,7 @@ ${seletorIA()}
         await new Promise((r) => setTimeout(r, 0));
       }
     }, 50);
-    const desenharFotos = () => { $('#rl-fotos-lista').innerHTML = rl.fotos.length ? rl.fotos.map((f, k) => `<span class="rl-foto"><img class="up-mini" src="${f}" alt=""><button type="button" class="btn link pq" data-rmfoto="${k}">✕</button></span>`).join('') : '<div class="up-mini vazio">nenhuma foto</div>'; };
+    const desenharFotos = () => { $('#rl-fotos-lista').innerHTML = rl.fotos.length ? rl.fotos.map((f, k) => `<span class="rl-foto"><img class="up-mini" src="${f}" alt=""><button type="button" class="btn link pq" data-rmfoto="${k}">×</button></span>`).join('') : '<div class="up-mini vazio">nenhuma foto</div>'; };
     desenharFotos();
     fr.addEventListener('click', (e) => {
       const ch = e.target.closest('[data-tema]'); if (ch) { $('#rl-tema').value = ch.dataset.tema; return; }
@@ -1472,7 +1472,7 @@ ${r.cenas.map((c, k) => { const ini = t; t += Math.max(1, +c.duracao || 0); retu
 <li>Se o vídeo for para fora da empresa (redes sociais, clientes), passe também pela Comunicação &amp; Marketing.</li>
 <li>Complete os campos <span class="ph-ui">[PREENCHER]</span> com os números reais; o site não inventa números.</li>
 <li>Fonte: ${o.estilo === 'pixel' ? 'Pixelify Sans (estilo videogame)' : 'Poppins, no lugar da Myriad Pro da marca'}. Sem narração; a música é opcional, no editor.</li></ul></div>
-<div class="rl-pergunta"><h3>Posso criar o vídeo agora?</h3><div class="acoes"><button class="btn grande" data-rl="criar">✅ Sim, pode criar</button><button class="btn sec" data-rl="ajustar">✏️ Quero ajustar antes</button></div></div>`;
+<div class="rl-pergunta"><h3>Posso criar o vídeo agora?</h3><div class="acoes"><button class="btn grande" data-rl="criar">Sim, pode criar</button><button class="btn sec" data-rl="ajustar">Quero ajustar antes</button></div></div>`;
     el.oninput = (e) => {
       const x = e.target.closest('[data-rc]'); if (!x) return;
       const c = r.cenas[+x.dataset.rc]; c[x.dataset.k] = x.dataset.k === 'duracao' ? Math.max(2, Math.min(10, +x.value || 2)) : x.value;
@@ -1490,7 +1490,7 @@ ${r.cenas.map((c, k) => { const ini = t; t += Math.max(1, +c.duracao || 0); retu
         reel: { tipo: o.tipo, publico: o.publico, dur: o.dur, frases: o.frases } });
       a.cenas.forEach((c) => { if (c.modelo === 'ilustracao' && o.estilo !== 'fotos') c.semDesenho = true; });
       await Store.gravar(a);
-      toast('Reels criado! Confira com ▶ Play e clique em “🎬 Exportar vídeo”.', '', 7000);
+      toast('Reels criado! Confira com ▶ Play e clique em “Exportar vídeo”.', '', 7000);
       location.hash = '#/anim/' + a.id;
     };
   }
@@ -1514,9 +1514,9 @@ ${r.cenas.map((c, k) => { const ini = t; t += Math.max(1, +c.duracao || 0); retu
 <path d="M760 -40 C 980 60, 1010 300, 860 560" fill="none" stroke="url(#cr1)" stroke-width="34" stroke-linecap="round" opacity=".95"/>
 <path d="M820 -60 C 1040 70, 1080 320, 930 580" fill="none" stroke="url(#cr2)" stroke-width="10" stroke-linecap="round" opacity=".7"/>
 <path d="M1240 120 C 1120 180, 1080 260, 1110 400 S 1220 520, 1260 540" fill="none" stroke="url(#cr1)" stroke-width="22" stroke-linecap="round" opacity=".85"/>
-<circle cx="1135" cy="70" r="3" fill="#fff" opacity=".8"/><circle cx="690" cy="40" r="2" fill="#fff" opacity=".5"/></svg><div class="eyebrow">✨ Criar com IA</div><h1>Descreva a animação. A IA monta as cenas.</h1>
+<circle cx="1135" cy="70" r="3" fill="#fff" opacity=".8"/><circle cx="690" cy="40" r="2" fill="#fff" opacity=".5"/></svg><div class="eyebrow">Criar com IA</div><h1>Descreva a animação. A IA monta as cenas.</h1>
 <form id="form-anim-ia"><textarea id="anim-pedido" rows="2" placeholder="Ex.: animação de 30 segundos sobre checklist antes de sair com o caminhão-tanque"></textarea>
-${seletorIA()}<div class="acoes" style="margin-top:14px"><button class="btn grande" type="submit">✨ Gerar cenas com IA</button></div></form></section>
+${seletorIA()}<div class="acoes" style="margin-top:14px"><button class="btn grande" type="submit">Gerar cenas com IA</button></div></form></section>
 <section class="painel"><h2>Nova animação (manual)</h2>
 <form id="form-anim" class="grade" style="max-width:760px">
 ${F.inp('Tema *', 'tema', '', { ph: 'Ex.: Uso do cinto de segurança', attr: 'required maxlength="90"' })}
@@ -1608,7 +1608,7 @@ ${anims.length ? `<div class="galeria">${anims.map((a) => `<div class="gcard" da
     saidaPendente = async () => { pausarAn(); filaAn = null; if (an.gravando) an.gravando.cancelado = true; an.a.cenas.forEach((c) => delete c._desenhando); await salvarAn(); };
     app.innerHTML = `<div class="ed">
 <div class="ed-top"><div class="ed-tit"><span class="tag">Animação</span><b id="an-tema">${esc(an.a.tema || 'Sem tema')}</b><span class="salvo" id="an-salvo">Salvo ✓</span></div>
-<div class="acoes"><a class="btn sec pq" href="#/animacao">Minhas animações</a><button class="btn sec pq" data-act="json">Baixar .json</button><button class="btn pq" data-act="exportar">🎬 Exportar vídeo</button></div></div>
+<div class="acoes"><a class="btn sec pq" href="#/animacao">Minhas animações</a><button class="btn sec pq" data-act="json">Baixar .json</button><button class="btn pq" data-act="exportar">Exportar vídeo</button></div></div>
 <div class="ed-cols"><aside class="ed-esq"><div id="an-painel"></div></aside>
 <main class="ed-dir"><div class="player${an.a.formato === 'vertical' ? ' vertical' : ''}"><canvas id="an-canvas" width="${D.tamanhoAnim(an.a)[0]}" height="${D.tamanhoAnim(an.a)[1]}"></canvas>
 <div class="player-ctrl"><button class="btn pq" data-act="play" id="an-play">▶ Play</button><input type="range" id="an-range" min="0" max="1000" value="0"><span id="an-tempo">0:00 / 0:00</span></div>
@@ -1646,7 +1646,7 @@ ${anims.length ? `<div class="galeria">${anims.map((a) => `<div class="gcard" da
     return `${F.sel(pre === 'a' ? 'Fundo de todas as cenas' : 'Fundo desta cena', pre + ':fundoTipo', tipos, o.fundoTipo || (pre === 'a' ? 'estilo' : 'herdar'), { rr: 1 })}
 ${o.fundoTipo === 'cor' ? `<div class="f"><span>Cor do fundo</span><div class="cor-row"><input type="color" data-b="${pre}:fundoCor" value="${esc(o.fundoCor || '#0F345A')}"></div></div>` : ''}
 ${o.fundoTipo === 'imagem' ? `<div class="f up"><div class="up-row">${o.fundoImg ? `<img class="up-mini" src="${o.fundoImg}" alt="">` : '<div class="up-mini vazio">sem imagem</div>'}
-<label class="btn sec pq">Enviar imagem…<input type="file" hidden accept="image/*" data-fundo-img="${pre}"></label><button class="btn sec pq" data-act="gal-fundo" data-alvo="${pre}" type="button">🖼️ Galeria</button>${o.fundoImg ? `<button class="btn sec pq" data-act="edit-fundo" data-alvo="${pre}" type="button">✏️ Editar</button>` : ''}</div>
+<label class="btn sec pq">Enviar imagem…<input type="file" hidden accept="image/*" data-fundo-img="${pre}"></label><button class="btn sec pq" data-act="gal-fundo" data-alvo="${pre}" type="button">Galeria</button>${o.fundoImg ? `<button class="btn sec pq" data-act="edit-fundo" data-alvo="${pre}" type="button">Editar</button>` : ''}</div>
 <label class="f"><span>Escurecer a imagem (para o texto aparecer)</span><input type="range" min="0" max="0.85" step="0.05" data-b="${pre}:fundoEscuro" value="${esc(o.fundoEscuro == null ? 0.35 : o.fundoEscuro)}"></label></div>` : ''}`;
   }
   function linksImagens(tema) {
@@ -1661,13 +1661,13 @@ ${o.fundoTipo === 'imagem' ? `<div class="f up"><div class="up-row">${o.fundoImg
   }
   function htmlCamadas(c) {
     const ls = c.camadas || [];
-    return `<h3 class="cam-tit">🖼️ Imagens e ícones na cena</h3>
-<div class="acoes"><label class="btn pq">+ Imagem<input type="file" hidden accept="image/*" multiple data-camada-add="1"></label><button class="btn sec pq" data-act="gal-camada" type="button">🖼️ Galeria</button>
+    return `<h3 class="cam-tit">Imagens e ícones na cena</h3>
+<div class="acoes"><label class="btn pq">+ Imagem<input type="file" hidden accept="image/*" multiple data-camada-add="1"></label><button class="btn sec pq" data-act="gal-camada" type="button">Galeria</button>
 <select id="an-icone-add">${Object.entries(D.ICONE_NOMES).filter(([k]) => k).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select><button class="btn sec pq" data-act="add-icone" type="button">+ Ícone</button></div>
 ${ls.length ? `<small class="dica">Arraste no vídeo para mudar de lugar. Pause antes (⏸).</small>` : ''}
 ${ls.map((l, k) => `<div class="camada${an.cam === k ? ' sel' : ''}" data-cam="${k}"><div class="camada-top">${l.icone ? `<span class="up-mini icone-mini">${D.icon(l.icone)}</span>` : `<img class="up-mini" src="${l.img}" alt="">`}
 <b>${l.icone ? esc(D.ICONE_NOMES[l.icone] || l.icone) : 'Imagem ' + (k + 1)}</b>
-<span class="sl-acts">${l.icone ? '' : `<button data-act="edit-camada" data-i="${k}" title="Editar imagem (filtros, remover fundo)" type="button">✏️</button>`}<button data-act="cam-frente" data-i="${k}" title="Trazer para frente" type="button">⤒</button><button data-act="cam-del" data-i="${k}" title="Excluir" type="button">✕</button></span></div>
+<span class="sl-acts">${l.icone ? '' : `<button data-act="edit-camada" data-i="${k}" title="Editar imagem (filtros, remover fundo)" type="button"></button>`}<button data-act="cam-frente" data-i="${k}" title="Trazer para frente" type="button">⤒</button><button data-act="cam-del" data-i="${k}" title="Excluir" type="button">×</button></span></div>
 <label class="f"><span>Tamanho</span><input type="range" min="0.05" max="1.2" step="0.01" data-b="l:${k}:w" value="${esc(l.w)}"></label>
 <label class="f"><span>Girar</span><input type="range" min="-45" max="45" step="1" data-b="l:${k}:rot" value="${esc(l.rot || 0)}"></label>
 <div class="linha2">${F.sel('Entrada', `l:${k}:entrada`, ENTRADAS, l.entrada || 'pop')}${F.sel('Movimento', `l:${k}:mov`, MOVS, l.mov || '')}</div>
@@ -1677,8 +1677,8 @@ ${l.icone ? `<div class="f"><span>Cor do ícone</span><div class="cor-row"><inpu
   function desenharPainelAn() {
     const a = an.a, el = $('#an-painel');
     const M = Object.fromEntries(Object.entries(D.MODELOS_CENA).map(([k, v]) => [k, v.nome]));
-    const lista = a.cenas.map((c, k) => `<div class="sl-item${k === an.sel ? ' sel' : ''}" data-act="sel" data-i="${k}"><span class="sl-n">${k + 1}</span><span class="sl-txt"><small>${esc(M[c.modelo] || c.modelo)} · ${Math.max(1, +c.duracao || 0)} s${c.modelo === 'ilustracao' ? (c._desenhando ? ' · 🎨 desenhando…' : c.imagem ? ' · 🎨 desenho pronto' : ' · desenho do site') : ''}</small><b>${esc(c.titulo || c.texto || c.numero || '—')}</b></span>
-<span class="sl-acts"><button data-act="subir" data-i="${k}" title="Subir">↑</button><button data-act="descer" data-i="${k}" title="Descer">↓</button><button data-act="dup" data-i="${k}" title="Duplicar">⧉</button><button data-act="del" data-i="${k}" title="Excluir">✕</button></span></div>`).join('');
+    const lista = a.cenas.map((c, k) => `<div class="sl-item${k === an.sel ? ' sel' : ''}" data-act="sel" data-i="${k}"><span class="sl-n">${k + 1}</span><span class="sl-txt"><small>${esc(M[c.modelo] || c.modelo)} · ${Math.max(1, +c.duracao || 0)} s${c.modelo === 'ilustracao' ? (c._desenhando ? ' · desenhando…' : c.imagem ? ' · desenho pronto' : ' · desenho do site') : ''}</small><b>${esc(c.titulo || c.texto || c.numero || '—')}</b></span>
+<span class="sl-acts"><button data-act="subir" data-i="${k}" title="Subir">↑</button><button data-act="descer" data-i="${k}" title="Descer">↓</button><button data-act="dup" data-i="${k}" title="Duplicar">⧉</button><button data-act="del" data-i="${k}" title="Excluir">×</button></span></div>`).join('');
     const c = a.cenas[an.sel];
     const md = c && D.MODELOS_CENA[c.modelo];
     let campos = '';
@@ -1686,8 +1686,8 @@ ${l.icone ? `<div class="f"><span>Cor do ícone</span><div class="cor-row"><inpu
       campos = `<div class="campos-top"><h3>Cena ${an.sel + 1}</h3><span class="contador">${Math.max(1, +c.duracao || 0)} s</span></div>
 ${F.sel('Modelo da cena', 'c:modelo', M, c.modelo, { rr: 1 })}${md && md.dica ? `<small class="dica">${esc(md.dica)}</small>` : ''}
 ${md.campos.includes('imagem') ? `<div class="f up"><span>Desenho da cena</span><div class="up-row">${c.imagem ? `<img class="up-mini" src="${c.imagem}" alt="">` : `<div class="up-mini vazio">${c._desenhando ? 'desenhando…' : 'figura do site'}</div>`}
-<button class="btn pq" data-act="desenhar" type="button">✨ ${c.imagem ? 'Desenhar outro' : 'Desenhar com IA'}</button>
-<label class="btn sec pq">Enviar imagem<input type="file" hidden accept="image/*" data-img-cena="1"></label><button class="btn sec pq" data-act="gal-cena" type="button">🖼️ Galeria</button>${c.imagem ? '<button class="btn sec pq" data-act="edit-cena" type="button">✏️ Editar</button><button class="btn link pq" data-act="rm-img-cena" type="button">Remover</button>' : ''}</div></div>
+<button class="btn pq" data-act="desenhar" type="button">${c.imagem ? 'Desenhar outro' : 'Desenhar com IA'}</button>
+<label class="btn sec pq">Enviar imagem<input type="file" hidden accept="image/*" data-img-cena="1"></label><button class="btn sec pq" data-act="gal-cena" type="button">Galeria</button>${c.imagem ? '<button class="btn sec pq" data-act="edit-cena" type="button">Editar</button><button class="btn link pq" data-act="rm-img-cena" type="button">Remover</button>' : ''}</div></div>
 ${F.area('O que desenhar', 'c:descImagem', c.descImagem, { rows: 2, ph: 'Ex.: cachorro latindo no portão de um cliente' })}
 ${F.sel('Figura do site (quando não houver desenho)', 'c:figura', Object.assign({ '': 'A mesma do tema' }, D.FIGURAS_NOMES), c.figura || '')}` : ''}
 ${md.campos.includes('numero') ? F.inp('Número', 'c:numero', c.numero, { ph: 'Ex.: 30', attr: 'inputmode="decimal" maxlength="12"' }) : ''}
@@ -1695,31 +1695,31 @@ ${md.campos.includes('icone') ? F.sel('Ícone', 'c:icone', Object.fromEntries(Ob
 ${md.campos.includes('titulo') ? F.inp(c.modelo === 'numero' ? 'Legenda do número' : 'Título', 'c:titulo', c.titulo, { attr: 'maxlength="90"' }) : ''}
 ${md.campos.includes('texto') ? F.area(c.modelo === 'lista' ? 'Itens (um por linha, até 4)' : c.modelo === 'frase' ? 'Frase' : 'Texto de apoio', 'c:texto', c.texto, { rows: c.modelo === 'lista' ? 4 : 2 }) : ''}
 ${F.inp('Duração da cena (segundos)', 'c:duracao', c.duracao, { type: 'number', attr: 'min="2" max="20" step="1"' })}
-<div class="bloco-canva"><h3>🎨 Fundo e imagens</h3>${htmlFundo('c', c)}${htmlCamadas(c)}${linksImagens(a.tema)}</div>`;
+<div class="bloco-canva"><h3>Fundo e imagens</h3>${htmlFundo('c', c)}${htmlCamadas(c)}${linksImagens(a.tema)}</div>`;
     }
-    const rev = a.reel ? `<div class="aviso-rev">📱 <b>Reels</b> · revisão da SSMA obrigatória antes de publicar${a.reel.publico ? ` (${a.reel.publico === 'demais' ? 'PO SSMA 27.1' : 'PO SSMA 27'})` : ''}. Se for para fora da empresa, passe também pela Comunicação &amp; Marketing.</div>` : '';
+    const rev = a.reel ? `<div class="aviso-rev"><b>Reels</b> · revisão da SSMA obrigatória antes de publicar${a.reel.publico ? ` (${a.reel.publico === 'demais' ? 'PO SSMA 27.1' : 'PO SSMA 27'})` : ''}. Se for para fora da empresa, passe também pela Comunicação &amp; Marketing.</div>` : '';
     el.innerHTML = `<div class="campos" style="padding-top:14px">${rev}
 ${F.inp('Tema', 'a:tema', a.tema, { attr: 'maxlength="90"' })}
 <div class="linha2">${F.sel('Formato', 'a:formato', { horizontal: 'Horizontal 16:9 (1280 × 720)', vertical: 'Vertical / Reels 9:16 (1080 × 1920)' }, a.formato, { rr: 1 })}
 ${F.sel('Estilo da arte', 'a:estilo', Object.fromEntries(Object.entries(D.ESTILOS_ANIM).map(([k, e]) => [k, e.nome])), a.estilo, { rr: 1 })}</div>
 <div class="linha2">${F.sel('Transição entre cenas', 'a:transicao', { folha: 'Folha de papel', fade: 'Suave (escurece)' }, a.transicao, { rr: 1 })}
-<label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" data-b="a:legendas" ${a.legendas ? 'checked' : ''}> 💬 Mostrar legenda na tela</label></div>
+<label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" data-b="a:legendas" ${a.legendas ? 'checked' : ''}> Mostrar legenda na tela</label></div>
 <div class="f up"><span>Logo</span><div class="up-row">${a.logo ? `<img class="up-mini" src="${a.logo}" alt="">` : '<div class="up-mini vazio">sem logo</div>'}
 <label class="btn sec pq">Enviar…<input type="file" hidden accept="image/*" data-logo-an="1"></label>${a.logo ? '<button class="btn link pq" data-act="rm-logo-an">Remover</button>' : ''}</div>
 <label class="chk"><input type="checkbox" data-b="a:logoTodas" ${a.logoTodas ? 'checked' : ''}> Logo em todas as cenas (e grande no encerramento)</label>
-<div class="acoes" style="margin-top:4px"><button class="btn sec pq" data-act="variar-visual" type="button">🎲 Variar visual</button><small class="dica" style="margin:0">Sorteia cores, fundos e layout novos, mantendo o texto. Clique quantas vezes quiser.</small></div></div>
+<div class="acoes" style="margin-top:4px"><button class="btn sec pq" data-act="variar-visual" type="button">Variar visual</button><small class="dica" style="margin:0">Sorteia cores, fundos e layout novos, mantendo o texto. Clique quantas vezes quiser.</small></div></div>
 ${htmlFundo('a', a)}
 <div class="f"><span>Cor de destaque</span><div class="cor-row"><input type="color" data-b="a:cor" value="${esc(a.cor || '#FF5800')}"><button class="btn link pq" data-act="cor-padrao">Voltar ao laranja</button></div></div>
 ${F.sel('Figura do tema (abertura, encerramento e cenas sem desenho)', 'a:figura', D.FIGURAS_NOMES, a.figura || 'caminhao')}
 ${F.sel('Duração total', 'a:duracaoAlvo', Object.assign({ '': `Atual: ${mmss(totalAn())}` }, D.DURACOES), '', { cls: 'dur-sel' })}
-<div class="f up"><span>Música (opcional)</span><div class="up-row">${a.musica ? `<span class="musica-nome">♪ ${esc(a.musicaNome || 'música')}</span>` : '<span class="up-mini vazio" style="width:auto;padding:0 10px">sem música</span>'}
+<div class="f up"><span>Música (opcional)</span><div class="up-row">${a.musica ? `<span class="musica-nome">${esc(a.musicaNome || 'música')}</span>` : '<span class="up-mini vazio" style="width:auto;padding:0 10px">sem música</span>'}
 <label class="btn sec pq">Enviar…<input type="file" hidden accept="audio/*" data-musica="1"></label>${a.musica ? '<button class="btn link pq" data-act="rm-musica">Remover</button>' : ''}</div>
-<div class="acoes" style="margin-top:8px"><select id="an-musica-pronta">${Object.entries(D.MUSICAS).map(([k, m]) => `<option value="${k}">🎵 ${esc(m.nome)}</option>`).join('')}</select><button class="btn sec pq" data-act="musica-pronta" type="button">Usar música pronta</button></div>
+<div class="acoes" style="margin-top:8px"><select id="an-musica-pronta">${Object.entries(D.MUSICAS).map(([k, m]) => `<option value="${k}">${esc(m.nome)}</option>`).join('')}</select><button class="btn sec pq" data-act="musica-pronta" type="button">Usar música pronta</button></div>
 ${LINKS_MUSICA}
 ${a.musica ? `<label class="f"><span>Volume da música</span><input type="range" min="0" max="1" step="0.05" data-b="a:volume" value="${esc(a.volume)}"></label>` : '<small>MP3 ou outro áudio seu, com direito de uso. Toca em volta e some no final.</small>'}
-<div class="narr-bloco"><span class="narr-tit">🔊 Narração (voz lê o texto das cenas)</span>
+<div class="narr-bloco"><span class="narr-tit">Narração (voz lê o texto das cenas)</span>
 <div class="acoes"><select id="an-voz">${Object.entries(D.VOZES_NARR).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select><button class="btn sec pq" data-act="gerar-narracao" type="button">Gerar narração</button>${a.narracao ? '<button class="btn link pq" data-act="rm-narracao" type="button">Remover</button>' : ''}</div>
-${a.narracao ? `<span class="musica-nome">🎙️ ${esc(a.narracaoNome || 'narração')}</span><label class="f"><span>Volume da narração</span><input type="range" min="0" max="1" step="0.05" data-b="a:volNarr" value="${esc(a.volNarr)}"></label>` : '<small>Precisa de internet. A voz lê o texto, o vídeo ajusta o tempo, e a música abaixa sozinha por baixo da voz.</small>'}</div></div>
+${a.narracao ? `<span class="musica-nome">${esc(a.narracaoNome || 'narração')}</span><label class="f"><span>Volume da narração</span><input type="range" min="0" max="1" step="0.05" data-b="a:volNarr" value="${esc(a.volNarr)}"></label>` : '<small>Precisa de internet. A voz lê o texto, o vídeo ajusta o tempo, e a música abaixa sozinha por baixo da voz.</small>'}</div></div>
 <h3>Cenas <small class="c-cinza">${a.cenas.length} cenas · ${mmss(totalAn())}</small></h3>
 <div class="sl-lista">${lista}</div>
 <div class="sl-add"><select id="an-add">${Object.entries(M).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select><button class="btn pq" data-act="add" ${a.cenas.length >= D.LIMITE_CENAS ? 'disabled' : ''}>+ Cena</button></div>
@@ -1963,7 +1963,7 @@ ${campos}</div>`;
       el.innerHTML = `<div class="ocupado-box img-box" style="width:min(640px,94vw)"><b style="font-size:20px">Qualidade do vídeo</b>
 <div class="qualidade">${Object.entries(D.QUALIDADES).map(([k, q]) => `<label><input type="radio" name="qv" value="${k}" ${k === atual ? 'checked' : ''}><span><b>${esc(q.nome)}</b><small>${esc(q.desc)}<br>${tam(k)}</small></span></label>`).join('')}</div>
 <small class="dica">Quanto maior a qualidade, maior o arquivo e mais o computador trabalha durante a gravação. ${an.a.estilo === 'papel' || an.a.estilo === 'caderno' ? 'No estilo de papel, o movimento é stop-motion de propósito: 60 qps deixa só as transições mais suaves.' : ''}</small>
-<div class="acoes"><button class="btn" data-q="ok">🎬 Gravar vídeo</button><button class="btn sec" data-q="cancelar">Cancelar</button></div></div>`;
+<div class="acoes"><button class="btn" data-q="ok">Gravar vídeo</button><button class="btn sec" data-q="cancelar">Cancelar</button></div></div>`;
       el.onclick = (e) => {
         const b = e.target.closest('[data-q]'); if (!b) return;
         const v = $('input[name=qv]:checked', el).value; el.remove();
@@ -2127,7 +2127,7 @@ ${campos}</div>`;
       const el = document.createElement('div');
       el.className = 'ocupado';
       const grade = (lista) => lista.length ? lista.map((f) => `<button type="button" class="gal-item" data-gid="${esc(f.id)}"><img src="${f.img}" alt="${esc(f.nome)}"></button>`).join('') : '<div class="vazio">A galeria está vazia. Envie fotos do computador.</div>';
-      el.innerHTML = `<div class="ocupado-box gal-box"><div class="gal-cab"><b>${esc(titulo || 'Escolher da galeria')}</b><button type="button" class="btn link pq" data-gal="fechar">✕ Fechar</button></div>
+      el.innerHTML = `<div class="ocupado-box gal-box"><div class="gal-cab"><b>${esc(titulo || 'Escolher da galeria')}</b><button type="button" class="btn link pq" data-gal="fechar">× Fechar</button></div>
 <div class="gal-grade">${grade(fotos)}</div>
 <div class="acoes"><label class="btn sec pq">Enviar do computador…<input type="file" hidden accept="image/*" multiple data-gal-up="1"></label><a class="btn link pq" href="#/fotos" data-gal="ir">Abrir a galeria completa</a></div></div>`;
       const fim = (v) => { el.remove(); res(v); };
@@ -2205,7 +2205,7 @@ ${campos}</div>`;
     return new Promise((res) => {
       const el = document.createElement('div');
       el.className = 'ocupado';
-      el.innerHTML = `<div class="ocupado-box ed-img"><div class="gal-cab"><b>✏️ Editar imagem</b><button type="button" class="btn link pq" data-ei="cancelar">✕</button></div>
+      el.innerHTML = `<div class="ocupado-box ed-img"><div class="gal-cab"><b>Editar imagem</b><button type="button" class="btn link pq" data-ei="cancelar">×</button></div>
 <div class="ei-cols"><div class="ei-prev"><canvas id="ei-cv"></canvas></div>
 <div class="ei-ctrl">
 <div class="ei-presets">${Object.entries(FILTROS_PRONTOS).map(([k, p]) => `<button type="button" class="chip" data-pre="${k}">${esc(p.nome)}</button>`).join('')}</div>
@@ -2213,7 +2213,7 @@ ${[['brilho', 'Brilho', 40, 160], ['contraste', 'Contraste', 40, 180], ['saturac
 <div class="acoes"><button type="button" class="btn sec pq" data-ei="girar">↻ Girar</button><button type="button" class="btn sec pq" data-ei="espelhar">⇋ Espelhar</button>
 <select data-ei-corte><option value="original">Formato original</option><option value="16:9">Recortar 16:9</option><option value="9:16">Recortar 9:16 (Reels)</option><option value="1:1">Recortar 1:1</option><option value="4:3">Recortar 4:3</option></select></div>
 <div class="ei-fundo"><b>Remover fundo</b>
-<div class="acoes"><button type="button" class="btn pq" data-ei="fundo-ia">✨ Com IA (qualquer foto)</button><button type="button" class="btn sec pq" data-ei="fundo-liso">Fundo liso (rápido)</button></div>
+<div class="acoes"><button type="button" class="btn pq" data-ei="fundo-ia">Com IA (qualquer foto)</button><button type="button" class="btn sec pq" data-ei="fundo-liso">Fundo liso (rápido)</button></div>
 <label class="f"><span>Tolerância do fundo liso</span><input type="range" min="8" max="110" value="40" data-ei-tol></label>
 <small class="dica">“Com IA” baixa um modelo grátis na primeira vez (precisa de internet) e funciona em fotos com qualquer fundo. “Fundo liso” funciona sem internet, para fundo branco ou de uma cor só.</small></div>
 <label class="chk"><input type="checkbox" data-ei-gal checked> Guardar também na galeria</label>
@@ -2291,11 +2291,11 @@ ${[['brilho', 'Brilho', 40, 160], ['contraste', 'Contraste', 40, 180], ['saturac
   async function telaFotos() {
     const fotos = await galeriaTodas();
     app.innerHTML = `<div class="pagina"><section class="painel">
-<div class="painel-top"><div><h2>🖼️ Galeria de fotos</h2><p class="sub">Suas imagens ficam guardadas neste navegador e aparecem no botão “🖼️ Galeria” dos slides e dos vídeos. Dá para editar filtros e remover o fundo.</p></div>
+<div class="painel-top"><div><h2>Galeria de fotos</h2><p class="sub">Suas imagens ficam guardadas neste navegador e aparecem no botão “Galeria” dos slides e dos vídeos. Dá para editar filtros e remover o fundo.</p></div>
 <div class="acoes"><label class="btn">+ Enviar fotos<input type="file" hidden accept="image/*" multiple id="gal-up"></label></div></div>
 ${linksImagens('')}
 <div class="gal-grade grande">${fotos.length ? fotos.map((f) => `<div class="gal-card" data-gid="${esc(f.id)}"><img src="${f.img}" alt="${esc(f.nome)}">
-<div class="gal-acoes"><button class="btn pq" data-fa="editar">✏️ Editar</button><button class="btn sec pq" data-fa="baixar">Baixar</button><button class="btn link pq perigo" data-fa="apagar">Excluir</button></div></div>`).join('') : '<div class="vazio">Nenhuma foto ainda. Envie do computador ou copie uma imagem e aperte Ctrl + V nesta tela.</div>'}</div>
+<div class="gal-acoes"><button class="btn pq" data-fa="editar">Editar</button><button class="btn sec pq" data-fa="baixar">Baixar</button><button class="btn link pq perigo" data-fa="apagar">Excluir</button></div></div>`).join('') : '<div class="vazio">Nenhuma foto ainda. Envie do computador ou copie uma imagem e aperte Ctrl + V nesta tela.</div>'}</div>
 </section></div>`;
     const subir = async (files) => { for (const f of files) { try { await galeriaAdd(await comprimir(f, 1920, f.type === 'image/png' ? 'image/png' : 'image/jpeg', 0.88), f.name); } catch (e) { toast('Não consegui abrir ' + f.name, 'erro'); } } telaFotos(); };
     $('#gal-up').addEventListener('change', (e) => subir(Array.from(e.target.files || [])));
