@@ -1,12 +1,65 @@
-# Gerador de DSS · SSMA
+# Gerador de Apresentações · SSMA
 
-Site para montar o **Diálogo de Segurança Semanal (DSS)**: você preenche o tema, completa os slides no padrão visual da empresa, confere a prévia e apresenta ou baixa em PDF.
+Site para montar **DSS (Diálogo de Segurança Semanal)**, **apresentações de qualquer assunto** e **animações em vídeo**, com **IA opcional** que escreve tudo a partir do tema e cria imagens.
 
-- Funciona sem internet, sem login, sem servidor e sem inteligência artificial.
+- Funciona sem login e sem servidor. O modo manual funciona até sem internet; a IA precisa de internet (ou roda no seu computador).
 - Tudo o que você digita fica salvo **só no navegador** deste computador.
 - Logo e fotos são enviados pela tela e também ficam só no navegador.
 
-**Versão: etapa 1 de 3** (telas e prévia dos slides). Etapa 2: PowerPoint, roteiro e quiz em Word. Etapa 3: animação e vídeo.
+**Versão completa**: DSS e apresentações livres com 9 visuais, slides animados, PowerPoint, PDF, roteiro e quiz em Word, animação em vídeo e IA (textos e imagens).
+
+---
+
+## ✨ IA: o site escreve a apresentação
+
+**Já vem pronta, sem chave e sem configurar nada.** Na tela inicial, escreva o pedido (ex.: “DSS sobre fadiga ao volante, 9 slides”), escolha **DSS** ou **Apresentação livre** e clique em **✨ Gerar com IA**.
+
+Como funciona a **IA do site** (opção padrão):
+- **Com internet:** usa uma IA online gratuita (serviço público Pollinations), sem chave e sem cadastro, que escreve sobre qualquer assunto. Ela é gratuita, mas pode ficar lenta ou ocupada em alguns momentos.
+- **Sem internet, ou quando a online não responde:** o **Assistente SSMA** do próprio site assume na hora, **sem limite** e sem erro. Ele tem uma base com 28 temas de segurança: direção defensiva, fadiga, velocidade, celular, chuva, álcool, EPI, cinto, vazamento, incêndio, carga e descarga, checklist, sinalização, calor, três pontos de apoio, altura, pátio, saúde mental, alimentação, meio ambiente, quase acidentes, direito de recusa, acidente na via, ultrapassagem, serra, mãos, tombamento, animais peçonhentos e ergonomia. Para assuntos fora da base, ele monta a estrutura com textos gerais e avisa.
+
+No editor também tem:
+- **✨ Refazer com IA** em cada slide (ex.: “em lista”, “mais curto”);
+- **✨ Escrever as falas** de todos os slides;
+- **✨ Gerar quiz com IA**;
+- **✨ Gerar com IA** nos campos de foto, que cria imagens grátis e sem chave.
+
+Na tela **Animação**, use **✨ Gerar cenas com IA**.
+
+**Outras IAs (opcional):** em **✨ IA** dá para trocar para Gemini, Groq, Mistral, OpenRouter, Claude, ChatGPT, DeepSeek, Ollama ou LM Studio. Só use essas se quiser; a IA do site não precisa de nada.
+
+**Regras:** a IA nunca inventa números (indicadores ficam `[PREENCHER]`), e o site avisa se aparecer algum número no texto. **Revise sempre** antes de apresentar. Com a IA online, o pedido passa por um serviço público: não coloque dados pessoais ou sigilosos. Se quiser que nada saia do computador, escolha **“Assistente SSMA sem internet”** em **✨ IA**.
+
+**Para acrescentar temas ao assistente:** no arquivo `js/base-ssma.js`, copie um bloco `T(...)` e troque os textos.
+
+## Apresentações livres
+
+Na tela inicial, em **Nova apresentação livre**, escolha a estrutura inicial e um dos visuais. As estruturas disponíveis:
+- em branco
+- treinamento
+- reunião de resultados
+- integração
+- proposta de projeto
+
+Os visuais disponíveis:
+- Corporativo
+- Claro
+- Escuro
+- Natureza
+- Elegante
+- Vibrante
+- Saúde
+- Alerta
+- Personalizado (com as suas cores)
+
+Não há limite de slides. Os formatos extras também valem na DSS:
+- divisor de seção
+- texto + imagem
+- duas colunas
+- lista
+- linha do tempo
+- imagem inteira
+- tabela
 
 ---
 
@@ -53,8 +106,24 @@ Dica: o site do GitHub e o `index.html` aberto direto do computador são “luga
    - No **Encerramento**, preencha setor, telefone e e-mail.
    - Aba **Dados do DSS**: semana, tema, tipo e cor da campanha (só para Saúde e Campanha).
 3. Os avisos embaixo da prévia mostram o que falta: mais de 15 slides, mais de 40 palavras num slide, dois slides seguidos com o mesmo formato, campos `[PREENCHER]`.
-4. **Ver todos os slides** → **Apresentar** (setas do teclado, F = tela cheia) ou **Baixar PDF** (na janela de impressão escolha “Salvar como PDF”).
-5. **Meus projetos**: busque por tema, filtre por tipo e mês, duplique, baixe o `.json` ou exclua.
+4. **Ver todos os slides** → **Apresentar**: os slides entram animados (setas do teclado, F = tela cheia, R = repetir a animação; dá para desligar a animação no botão da barra de baixo). No editor, o botão **✨ Ver animação** mostra como o slide vai entrar.
+5. Menu **Baixar ▾**:
+   - **PowerPoint (.pptx)**: slides editáveis no padrão visual, com a fala de cada slide nas anotações do apresentador.
+   - **PDF**: na janela de impressão, escolha “Salvar como PDF”.
+   - **Roteiro (Word)**: blocos “SLIDE N — TÍTULO”, fala entre aspas, duração estimada por slide e total. Números e siglas saem por extenso.
+   - **Quiz (Word)**: 3 perguntas de múltipla escolha, com gabarito numa página separada.
+   - **Projeto (.json)**: para reabrir depois ou em outro computador.
+
+### Fala e roteiro
+
+- Cada slide tem o campo **Fala do apresentador**. Se ficar vazio, o roteiro usa uma sugestão montada a partir do texto do slide.
+- Marque **Sem narração** para o slide sair no roteiro como “Sem narração: só música de fundo.”
+- Siglas próprias da empresa: aba **Dados do DSS → Siglas da empresa**, uma por linha (`SIGLA = significado`). Se o roteiro encontrar uma sigla sem significado, o site avisa.
+
+### Quiz
+
+Aba **Quiz** do editor: escreva as 3 perguntas e marque a alternativa correta, ou clique em **Sugerir perguntas a partir dos slides** e revise.
+6. **Meus projetos**: busque por tema, filtre por tipo e mês, duplique, baixe o `.json` ou exclua.
 
 ### Regras que o site segue
 
@@ -62,6 +131,27 @@ Dica: o site do GitHub e o `index.html` aberto direto do computador são “luga
 - O site **nunca inventa números**: campo de número vazio aparece como `[PREENCHER]`.
 - Violações por filial: só a quantidade por tipo.
 - Lição aprendida e boletim do cliente entram como imagem ou PDF, sem alterar o conteúdo (PDF com várias páginas vira um slide por página).
+
+### Animação em vídeo (menu “Animação”)
+
+1. Escreva o tema e a mensagem principal → **Criar animação**. Ou escolha uma DSS já montada → **Criar a partir desta DSS**.
+2. No editor, cada cena tem um **modelo** pronto:
+   - Abertura
+   - Caminhão na estrada
+   - Alerta / placa de risco
+   - Lista de cuidados
+   - Número em destaque
+   - Ícone e mensagem
+   - Não faça
+   - Frase de impacto
+   - Encerramento
+
+   Escreva os textos e ajuste a **duração** de cada cena. O limite é de 12 cenas.
+3. Use **▶ Play / Pausar**, a barra de tempo e os números das cenas para conferir.
+4. **Música (opcional)**: envie um MP3 seu, com direito de uso. Ela toca em volta e diminui no final. Não há narração.
+5. **🎬 Exportar vídeo**: grava em MP4 quando o navegador permite (Chrome e Edge atualizados); se não, grava em WebM. A gravação leva o mesmo tempo da animação: deixe a aba aberta e visível até terminar.
+
+Números nunca são inventados: o modelo “Número em destaque” mostra só o número que você digitar (vazio = `[PREENCHER]`).
 
 ### Fonte
 

@@ -3,25 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gerador de DSS · SSMA</title>
+<title>Gerador de Apresentações · SSMA</title>
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="css/slides.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <header class="topo">
-  <a class="marca" href="#/"><span class="marca-q"></span><span><b>Gerador de DSS</b><small>SSMA · Diálogo de Segurança Semanal</small></span></a>
+  <a class="marca" href="#/"><span class="marca-q"></span><span><b>Gerador de Apresentações</b><small>SSMA · DSS, apresentações e animações</small></span></a>
   <nav class="nav">
     <a href="#/" data-tela="inicio">Início</a>
     <a href="#/galeria" data-tela="galeria">Meus projetos</a>
-    <a href="#/animacao" data-tela="animacao">Animação <em>em breve</em></a>
+    <a href="#/animacao" data-tela="animacao">Animação</a>
+    <a href="#/ia" data-tela="ia" class="nav-ia">✨ IA</a>
   </nav>
 </header>
 <div id="app"><div class="pagina"><p class="carregando">Carregando…</p></div></div>
 <noscript><p style="padding:24px">Este site precisa do JavaScript ativado.</p></noscript>
-<footer class="rodape-site">Os dados ficam salvos só neste navegador. Para guardar uma cópia, use “Salvar projeto (.json)”.</footer>
+<footer class="rodape-site">
+  <div class="rod-cols">
+    <div><h4>Gerador de Apresentações</h4><p>DSS, apresentações, animações e imagens para a equipe de SSMA. Os dados ficam salvos só neste navegador.</p></div>
+    <div><h4>Criar</h4><a href="#/">Nova DSS</a><a href="#/">Apresentação livre</a><a href="#/animacao">Animação em vídeo</a></div>
+    <div><h4>Meus arquivos</h4><a href="#/galeria">Meus projetos</a><a href="#/animacao">Minhas animações</a></div>
+    <div><h4>Ajuda</h4><a href="#/ia">Configurar a IA</a><p>Para guardar uma cópia: “Baixar → Projeto (.json)”.</p></div>
+  </div>
+  <div class="rod-base">Funciona direto no navegador · sem login · sem servidor</div>
+</footer>
 <script src="js/model.js"></script>
 <script src="js/slides.js"></script>
+<script src="js/fala.js"></script>
+<script src="js/exportar.js"></script>
+<script src="js/animacao.js"></script>
+<script src="js/base-ssma.js"></script>
+<script src="js/assistente.js"></script>
+<script src="js/ia.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

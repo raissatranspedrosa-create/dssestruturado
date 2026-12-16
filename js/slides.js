@@ -45,13 +45,13 @@
     const sh = 'fill="#000" opacity=".22"';
     return `<svg viewBox="0 0 800 656" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
 <rect width="800" height="656" fill="#123E6A"/>
-<circle cx="626" cy="156" r="84" fill="${ac}"/>
+<circle class="arte-sol" cx="626" cy="156" r="84" fill="${ac}"/>
 <path d="M0 420 C140 330 260 360 380 400 S640 330 800 380 V656 H0Z" transform="translate(6 8)" ${sh}/>
 <path d="M0 420 C140 330 260 360 380 400 S640 330 800 380 V656 H0Z" fill="#1B4F80"/>
 <path d="M0 470 C200 420 420 470 800 440 V656 H0Z" fill="#0F345A"/>
 <rect x="0" y="548" width="800" height="108" fill="#0A2540"/>
 <g fill="${ac}">${[0, 1, 2, 3, 4, 5].map((i) => `<rect x="${i * 150 + 10}" y="596" width="80" height="10" rx="2"/>`).join('')}</g>
-<g transform="translate(110 0)">
+<g class="arte-cam"><g transform="translate(110 0)">
  <rect x="56" y="440" width="330" height="104" rx="52" transform="translate(6 8)" ${sh}/>
  <rect x="56" y="440" width="330" height="104" rx="52" fill="#E9EEF5"/>
  <rect x="56" y="482" width="330" height="16" fill="${ac}"/>
@@ -61,15 +61,32 @@
  <path d="M400 458 h70 l42 44 v52 h-112z" fill="${ac}"/>
  <path d="M418 470 h46 l30 32 h-76z" fill="#BFD3E6"/>
  ${[110, 170, 330, 450].map((x) => `<circle cx="${x}" cy="560" r="24" fill="#0A2540"/><circle cx="${x}" cy="560" r="9" fill="#D5DCE6"/>`).join('')}
-</g>
+</g></g>
 </svg>`;
   };
 
   /* ---------- utilidades ---------- */
-  D.accent = function (p) {
-    if (['saude', 'campanha'].includes(p.tipo) && /^#[0-9a-f]{6}$/i.test(p.corAcento || '')) return p.corAcento;
+  D.accent = function (p, padrao) {
+    const ok = /^#[0-9a-f]{6}$/i.test(p.corAcento || '');
+    if (p.modo === 'livre') return ok ? p.corAcento : (padrao || (D.visual ? D.visual(Object.assign({}, p, { corAcento: '' })).acento : D.COR_PADRAO));
+    if (['saude', 'campanha'].includes(p.tipo) && ok) return p.corAcento;
     return D.COR_PADRAO;
   };
+  /* arte de fundo quando não há foto: estrada (DSS) ou formas abstratas (apresentação livre) */
+  D.arteAbstrata = function (v) {
+    const sh = 'fill="#000" opacity=".2"';
+    return `<svg viewBox="0 0 800 656" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+<rect width="800" height="656" fill="${v.escuro}"/>
+<circle cx="560" cy="250" r="230" fill="${v.escuro2}"/>
+<circle cx="640" cy="170" r="110" transform="translate(6 8)" ${sh}/><circle cx="640" cy="170" r="110" fill="${v.acento}"/>
+<rect x="250" y="360" width="420" height="140" rx="20" transform="rotate(-12 460 430) translate(6 8)" ${sh}/>
+<rect x="250" y="360" width="420" height="140" rx="20" transform="rotate(-12 460 430)" fill="${v.claro}" opacity=".9"/>
+<path d="M0 560 L800 470 L800 656 L0 656Z" fill="${v.escuro2}"/>
+<g fill="${v.acento}" opacity=".9">${[0, 1, 2, 3, 4].map((i) => `<circle cx="${120 + i * 60}" cy="140" r="9"/>`).join('')}</g>
+<rect x="80" y="230" width="160" height="16" rx="8" fill="${v.acento}" opacity=".7"/>
+</svg>`;
+  };
+  D.arte = (p) => (p.modo === 'livre' ? D.arteAbstrata(D.visual(p)) : D.arteEstrada(D.accent(p)));
   D.onAccent = function (hex) {
     const n = parseInt(hex.slice(1), 16);
     const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
@@ -82,6 +99,7 @@
     const a = tem(s.ano) ? s.ano : '[PREENCHER]';
     return `${n} semana de ${m}/${a}`;
   };
+  D.rodapeTexto = (p) => (p.modo === 'livre' ? [p.tema, p.data].filter((x) => tem(x)).join(' | ') : 'DSS | ' + D.semanaTexto(p));
   D.allSlides = (p) => [{ formato: 'capa' }].concat(p.slides, [{ formato: 'encerramento' }]);
   D.numVal = (v) => {
     let s = String(v || '').replace('%', '').trim();
@@ -98,13 +116,20 @@
   }
 
   function rodape(p, i, total) {
-    return `<div class="s-foot"><span class="s-sem">DSS | ${phTxt(D.semanaTexto(p))}</span><span class="s-num">${i + 1} / ${total}</span><span class="s-logo">${p.logo ? `<img src="${p.logo}" alt="">` : ''}</span><div class="s-prog" style="width:${((i + 1) / total) * 100}%"></div></div>`;
+    return `<div class="s-foot"><span class="s-sem">${phTxt(D.rodapeTexto(p))}</span><span class="s-num">${i + 1} / ${total}</span><span class="s-logo">${p.logo ? `<img src="${p.logo}" alt="">` : ''}</span><div class="s-prog" style="width:${((i + 1) / total) * 100}%"></div></div>`;
   }
 
   const blocoVazio = (b) => !tem(b.titulo) && !tem(b.texto);
 
   const R = {
     capa(p) {
+      if (p.modo === 'livre') {
+        return `<div class="capa-foto">${p.fotoCapa ? `<img src="${p.fotoCapa}" alt="">` : D.arte(p)}</div>
+<div class="capa-txt"><div class="s-mark"></div><div class="capa-kicker">${txt(p.categoria || 'Apresentação')}</div>
+<h1 class="capa-title ${fit(p.tema, 40, 70) ? 'cl-' + fit(p.tema, 40, 70) : ''}">${val(p.tema)}</h1>
+${tem(p.subtitulo) ? `<div class="capa-tema ${fit(p.subtitulo, 50, 90)}">${txt(p.subtitulo)}</div>` : ''}
+<div class="capa-sem">${[p.autor, p.data].filter(tem).map(txt).join(' · ')}</div></div>`;
+      }
       return `<div class="capa-foto">${p.fotoCapa ? `<img src="${p.fotoCapa}" alt="">` : D.arteEstrada(D.accent(p))}</div>
 <div class="capa-txt"><div class="s-mark"></div><div class="capa-kicker">${esc(D.TIPOS[p.tipo] || '')}</div>
 <h1 class="capa-title">DIÁLOGO DE<br>SEGURANÇA<br>SEMANAL</h1>
@@ -112,7 +137,7 @@
 <div class="capa-sem">${phTxt(D.semanaTexto(p))}</div></div>`;
     },
     foto(p, s) {
-      return `<div class="foto-bg">${s.foto ? `<img src="${s.foto}" alt="">` : D.arteEstrada(D.accent(p)) + `<div class="foto-falta">${PH} foto</div>`}</div>
+      return `<div class="foto-bg">${s.foto ? `<img src="${s.foto}" alt="">` : D.arte(p) + `<div class="foto-falta">${PH} foto</div>`}</div>
 <div class="foto-grad"></div>
 <div class="foto-txt"><div class="s-mark"></div><div class="s-kicker">${tem(s.sobretitulo) ? txt(s.sobretitulo) : txt(p.tema)}</div>
 <h1 class="s-title ${fit(s.titulo, 30, 50)}">${val(s.titulo)}</h1>${tem(s.frase) ? `<p class="foto-frase">${txt(s.frase)}</p>` : ''}</div>`;
@@ -145,7 +170,7 @@ ${blocoVazio(b) ? `<h3>${PH}</h3>` : `${tem(b.titulo) ? `<h3>${txt(b.titulo)}</h
       }).join('')}</div>${tem(s.frase) ? `<div class="graf-nota">${txt(s.frase)}</div>` : ''}</div>`;
     },
     anexo(p, s) {
-      return cabecalho(p, s, D.ANEXO_TIPOS[s.anexoTipo] || 'Documento', true) + `<div class="anexo-box">${s.anexo ? `<img src="${s.anexo}" alt="">` : `<div class="anexo-falta">${PH}<br>Envie a imagem ou o PDF da ${esc((D.ANEXO_TIPOS[s.anexoTipo] || 'documento').toLowerCase())}</div>`}</div>`;
+      return cabecalho(p, s, p.modo === 'livre' ? 'Documento' : D.ANEXO_TIPOS[s.anexoTipo] || 'Documento', true) + `<div class="anexo-box">${s.anexo ? `<img src="${s.anexo}" alt="">` : `<div class="anexo-falta">${PH}<br>Envie a imagem ou o PDF da ${esc((D.ANEXO_TIPOS[s.anexoTipo] || 'documento').toLowerCase())}</div>`}</div>`;
     },
     violacoes(p, s) {
       const fil = s.filiais.slice(0, D.LIMITES.filiais);
@@ -155,6 +180,41 @@ ${blocoVazio(b) ? `<h3>${PH}</h3>` : `${tem(b.titulo) ? `<h3>${txt(b.titulo)}</h
 <tbody>${tipos.map((t, r) => `<tr><td class="vt-tipo">${val(t)}</td>${fil.map((f) => `<td>${val(f.qtds[r])}</td>`).join('')}<td class="tot">${soma(fil.map((f) => f.qtds[r]))}</td></tr>`).join('')}</tbody>
 <tfoot><tr><td>Total da filial</td>${fil.map((f) => `<td>${soma(f.qtds.slice(0, tipos.length))}</td>`).join('')}<td class="tot">${soma([].concat(...fil.map((f) => f.qtds.slice(0, tipos.length))))}</td></tr></tfoot></table>
 <div class="vt-nota">Quantidade de ocorrências por tipo. Totais calculados a partir dos números digitados.</div></div>`;
+    },
+    secao(p, s, i) {
+      const n = p.slides.slice(0, i).filter((x) => x.formato === 'secao').length;
+      return `<div class="sec-faixa"></div><div class="sec-wrap"><div class="sec-num">${tem(s.numero) ? txt(s.numero) : String(n + 1).padStart(2, '0')}</div>
+<h1 class="sec-tit ${fit(s.titulo, 26, 46)}">${val(s.titulo)}</h1>${tem(s.frase) ? `<p class="sec-sub">${txt(s.frase)}</p>` : ''}</div>`;
+    },
+    texto_imagem(p, s) {
+      const nf = String(s.frase || '').length;
+      return cabecalho(p, s) + `<div class="s-body ti-body ${s.lado === 'esquerda' ? 'esq' : ''}"><div class="ti-txt"><p class="${nf > 320 ? 'xl' : nf > 200 ? 'l' : ''}">${val(s.frase)}</p></div>
+<div class="ti-img">${s.foto ? `<img src="${s.foto}" alt="">` : D.arte(p) + `<div class="foto-falta">${PH} imagem</div>`}</div></div>`;
+    },
+    duas_colunas(p, s) {
+      const bl = s.blocos.slice(0, 2);
+      const itens = (t) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean);
+      return cabecalho(p, s) + `<div class="s-body"><div class="cols">${bl.map((b, k) => `<div class="col ${k ? 'b' : 'a'}"><h3>${val(b.titulo)}</h3>
+${itens(b.texto).length ? `<ul>${itens(b.texto).map((x) => `<li>${txt(x)}</li>`).join('')}</ul>` : `<p>${PH}</p>`}</div>`).join('')}</div></div>`;
+    },
+    lista(p, s) {
+      const it = String(s.frase || '').split('\n').map((x) => x.trim()).filter(Boolean);
+      const cls = it.length > 10 ? 'duas muitos' : it.length > 5 ? 'duas' : '';
+      return cabecalho(p, s) + `<div class="s-body"><ul class="lst ${cls}">${(it.length ? it : ['[PREENCHER]']).map((x) => `<li><span>${val(x === '[PREENCHER]' ? '' : x)}</span></li>`).join('')}</ul></div>`;
+    },
+    linha_tempo(p, s) {
+      const bl = s.blocos.slice(0, 6);
+      return cabecalho(p, s) + `<div class="s-body"><div class="tl n${bl.length}">${bl.map((b) => `<div class="tl-item"><div class="tl-data">${val(b.titulo)}</div>${tem(b.texto) ? `<p>${txt(b.texto)}</p>` : ''}</div>`).join('')}</div></div>`;
+    },
+    imagem(p, s) {
+      return `<div class="img-bg ${s.lado === 'contem' ? 'contem' : ''}">${s.foto ? `<img src="${s.foto}" alt="">` : D.arte(p) + `<div class="foto-falta">${PH} imagem</div>`}</div>
+${tem(s.titulo) || tem(s.frase) ? `<div class="img-leg">${tem(s.titulo) ? `<h1>${txt(s.titulo)}</h1>` : ''}${tem(s.frase) ? `<p>${txt(s.frase)}</p>` : ''}</div>` : ''}`;
+    },
+    tabela(p, s) {
+      const t = s.tabela;
+      const muitas = t.linhas.length > 7 || t.cab.length > 5;
+      return cabecalho(p, s) + `<div class="s-body"><table class="tb ${muitas ? 'muitas' : ''}"><thead><tr>${t.cab.map((c) => `<th>${txt(c)}</th>`).join('')}</tr></thead>
+<tbody>${t.linhas.map((l) => `<tr>${l.map((c) => `<td>${txt(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     },
     naoanunciadas(p, s) {
       const ds = s.na.desvios.filter(tem);
@@ -166,6 +226,13 @@ ${ds.length ? `<div class="na-desv"><h3>Principais desvios encontrados</h3><ul>$
     },
     encerramento(p) {
       const c = p.contato || {};
+      if (p.modo === 'livre') {
+        return `<div class="end-wrap"><div class="s-mark"></div><h1 class="end-title">Obrigado(a)!</h1>
+<div class="end-tema">${txt(p.tema || '')}</div><div class="end-contato">${tem(c.setor) ? `<div class="end-setor">${txt(c.setor)}</div>` : ''}
+${tem(c.telefone) ? `<div class="end-linha">${D.icon('telefone')}<span>${txt(c.telefone)}</span></div>` : ''}
+${tem(c.email) ? `<div class="end-linha">${D.icon('email')}<span>${txt(c.email)}</span></div>` : ''}</div></div>
+<div class="end-arte">${D.arte(p)}</div>`;
+      }
       return `<div class="end-wrap"><div class="s-mark"></div><h1 class="end-title">Obrigado(a)!</h1>
 <div class="end-tema">${txt(p.tema || '')}</div>
 <div class="end-contato"><div class="end-setor">${tem(c.setor) ? txt(c.setor) : 'SSMA Corporativo'}</div>
@@ -175,7 +242,7 @@ ${ds.length ? `<div class="na-desv"><h3>Principais desvios encontrados</h3><ul>$
     }
   };
 
-  const ESCUROS = ['capa', 'foto', 'mensagem', 'encerramento'];
+  const ESCUROS = ['capa', 'foto', 'mensagem', 'encerramento', 'secao', 'imagem'];
 
   /* Desenha o slide i (0 = capa) do projeto p. Retorna HTML. */
   D.renderSlide = function (p, i, opts) {
@@ -183,10 +250,12 @@ ${ds.length ? `<div class="na-desv"><h3>Principais desvios encontrados</h3><ul>$
     const all = D.allSlides(p);
     const s = all[i];
     if (!s) return '';
-    const ac = D.accent(p);
+    const v = D.visual(p);
+    const ac = v.acento;
     const fn = R[s.formato] || R.cards;
-    const corpo = fn(p, s);
-    return `<div class="slide f-${s.formato}${ESCUROS.includes(s.formato) ? ' escuro' : ''}" style="--acento:${ac};--sobre-acento:${D.onAccent(ac)}">${corpo}${opts.semRodape ? '' : rodape(p, i, all.length)}</div>`;
+    const corpo = fn(p, s, i - 1);
+    const vars = `--acento:${ac};--sobre-acento:${D.onAccent(ac)};--s-fundo:${v.fundo};--s-escuro:${v.escuro};--s-escuro2:${v.escuro2};--s-titulo:${v.titulo};--s-texto:${v.texto};--s-texto2:${v.texto2};--s-card:${v.card};--s-linha:${v.linha};--s-claro:${v.claro};--s-rodape:${v.rodape};--s-raio:${v.raio}px;--s-fonte:${v.fonteCss};--s-fonte-tit:${v.fonteTitCss}`;
+    return `<div class="slide f-${s.formato}${ESCUROS.includes(s.formato) ? ' escuro' : ''}" style="${esc(vars)}">${corpo}${opts.semRodape ? '' : rodape(p, i, all.length)}</div>`;
   };
 
   /* Envolve o slide numa caixa que se ajusta à largura (ver app.js: ajustarEscalas) */

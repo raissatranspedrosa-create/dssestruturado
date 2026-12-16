@@ -1,0 +1,485 @@
+/* =========================================================
+   IA (opcional): gera DSS, apresentações, falas, quiz e cenas a partir do tema.
+   Usa a chave de API do próprio usuário (Google Gemini ou Anthropic Claude),
+   guardada só neste navegador. Nenhuma chave fica no código.
+   ========================================================= */
+(function () {
+  const D = (window.DSS = window.DSS || {});
+  const tem = (s) => s != null && String(s).trim() !== '';
+
+  D.IA_PROVEDORES = {
+    site: { nome: '⭐ IA do site — grátis, sem chave, qualquer PC (recomendada)', tipo: 'site', semChave: true },
+    offline: { nome: '⭐ Assistente SSMA sem internet — instantâneo e sem limite', tipo: 'offline', semChave: true },
+    navegador: { nome: 'IA baixada no navegador — experimental (precisa de PC com placa de vídeo)', tipo: 'webllm', semChave: true, modelo: 'Qwen2.5-3B-Instruct-q4f16_1-MLC',
+      modelos: { 'Qwen2.5-3B-Instruct-q4f16_1-MLC': 'Leve — Qwen 2.5 3B (baixa ~2 GB, PC comum)', 'Qwen2.5-7B-Instruct-q4f16_1-MLC': 'Melhor — Qwen 2.5 7B (baixa ~5 GB, precisa de placa de vídeo)', 'Llama-3.2-3B-Instruct-q4f16_1-MLC': 'Alternativa — Llama 3.2 3B (~2 GB)' } },
+    ollama: { nome: '🆓 Ollama no seu computador — grátis e sem limite', tipo: 'openai', semChave: true, url: 'http://localhost:11434/v1/chat/completions', urlEditavel: true, modelo: 'qwen2.5:7b', site: 'https://ollama.com/download' },
+    lmstudio: { nome: '🆓 LM Studio no seu computador — grátis e sem limite', tipo: 'openai', semChave: true, url: 'http://localhost:1234/v1/chat/completions', urlEditavel: true, modelo: '', site: 'https://lmstudio.ai' },
+    gemini: { nome: 'Google Gemini — grátis com limite diário', tipo: 'gemini', modelo: 'gemini-flash-latest', site: 'https://aistudio.google.com/apikey' },
+    groq: { nome: 'Groq — grátis com limite', tipo: 'openai', url: 'https://api.groq.com/openai/v1/chat/completions', modelo: '', site: 'https://console.groq.com/keys', dicaModelo: 'copie o nome de um modelo em console.groq.com/docs/models' },
+    mistral: { nome: 'Mistral — grátis com limite', tipo: 'openai', url: 'https://api.mistral.ai/v1/chat/completions', modelo: 'mistral-small-latest', site: 'https://console.mistral.ai/api-keys' },
+    openrouter: { nome: 'OpenRouter — centenas de modelos (alguns grátis, com limite)', tipo: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', modelo: 'openrouter/auto', site: 'https://openrouter.ai/keys', dicaModelo: 'modelos grátis terminam em “:free” (veja openrouter.ai/models)' },
+    claude: { nome: 'Anthropic Claude — pago', tipo: 'claude', modelo: 'claude-sonnet-5-5', site: 'https://console.anthropic.com/settings/keys' },
+    openai: { nome: 'ChatGPT (OpenAI) — pago', tipo: 'openai', url: 'https://api.openai.com/v1/chat/completions', modelo: 'chat-latest', site: 'https://platform.openai.com/api-keys' },
+    deepseek: { nome: 'DeepSeek — pago (barato)', tipo: 'openai', url: 'https://api.deepseek.com/chat/completions', modelo: 'deepseek-chat', site: 'https://platform.deepseek.com/api_keys' },
+    outro: { nome: 'Outro serviço compatível com OpenAI (xAI Grok, Together, Perplexity…)', tipo: 'openai', url: '', urlEditavel: true, modelo: '', site: '' }
+  };
+  D.IA_IMAGEM = {
+    site: { nome: '⭐ IA do site — grátis, sem chave', modelo: 'flux' },
+    gemini: { nome: 'Google Gemini “Nano Banana”', modelo: 'gemini-3.1-flash-lite-image' },
+    openai: { nome: 'ChatGPT Imagens (OpenAI)', modelo: 'gpt-image-2.6-flare' },
+    nenhum: { nome: 'Não usar IA para imagens' }
+  };
+  D.iaConfig = function () {
+    let c = {};
+    try { c = JSON.parse(localStorage.getItem('dss-ia') || '{}'); } catch (e) { /* ok */ }
+    c = Object.assign({ provedor: 'site', chave: '', modelo: '', url: '', chaves: {}, img: 'site', imgModelo: '' }, c);
+    if (!(c.versao >= 2)) { c.provedor = 'site'; c.img = 'site'; c.modelo = ''; c.imgModelo = ''; c.versao = 2; }
+    if (!D.IA_PROVEDORES[c.provedor]) c.provedor = 'site';
+    if (!D.IA_IMAGEM[c.img]) c.img = 'site';
+    // cada serviço guarda a sua chave; ao trocar de serviço a chave certa volta
+    if (c.chave && !c.chaves[c.provedor]) c.chaves[c.provedor] = c.chave;
+    c.chave = c.chaves[c.provedor] || '';
+    return c;
+  };
+  D.chaveDe = (prov) => (D.iaConfig().chaves || {})[prov] || '';
+  D.iaSalvarConfig = (c) => {
+    const ant = D.iaConfig();
+    const chaves = Object.assign({}, ant.chaves, c.chaves || {});
+    if (c.provedor) chaves[c.provedor] = c.chave || '';
+    localStorage.setItem('dss-ia', JSON.stringify(Object.assign({}, ant, c, { chaves, versao: 2 })));
+  };
+  D.iaPronta = () => { const c = D.iaConfig(); const P = D.IA_PROVEDORES[c.provedor]; return !!P && (P.semChave || tem(c.chave)); };
+
+  /* ---------------- chamada ao provedor ---------------- */
+  async function chamar(sistema, usuario, sinal) {
+    const cfg = D.iaConfig();
+    const prov = D.IA_PROVEDORES[cfg.provedor] ? cfg.provedor : 'gemini';
+    const P = D.IA_PROVEDORES[prov];
+    if (!P.semChave && !tem(cfg.chave)) { const e = new Error('Configure a IA primeiro (menu “✨ IA”).'); e.semChave = true; throw e; }
+    const modelo = tem(cfg.modelo) ? cfg.modelo.trim() : P.modelo;
+    if (P.tipo === 'site') return chamarSite(sistema, usuario, sinal);
+    if (P.tipo === 'offline') { const e = new Error('offline'); e.fallback = true; throw e; }
+    if (P.tipo === 'webllm') return chamarNavegador(modelo, sistema, usuario, sinal);
+    if (P.tipo === 'openai') return chamarCompativel(P, cfg, modelo, sistema, usuario, sinal, true);
+    let r;
+    try {
+      if (prov === 'gemini') {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+          method: 'POST', signal: sinal,
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.chave.trim() },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sistema }] },
+            contents: [{ role: 'user', parts: [{ text: usuario }] }],
+            generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 32000 }
+          })
+        });
+      } else {
+        r = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST', signal: sinal,
+          headers: { 'content-type': 'application/json', 'x-api-key': cfg.chave.trim(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+          body: JSON.stringify({ model: modelo, max_tokens: 16000, system: sistema, messages: [{ role: 'user', content: usuario }] })
+        });
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error('Cancelado.');
+      throw new Error('Não consegui falar com a IA. Verifique a internet. (Abrindo o index.html direto do computador também funciona, mas precisa de internet.)');
+    }
+    let corpo = null;
+    try { corpo = await r.json(); } catch (e) { /* ok */ }
+    if (!r.ok) {
+      const det = corpo && (corpo.error && (corpo.error.message || corpo.error.type)) || '';
+      if (r.status === 400 && /api key|API_KEY/i.test(det)) throw new Error('A chave de API não é válida. Confira em “✨ IA”.');
+      if (r.status === 401 || r.status === 403) throw new Error('A chave de API foi recusada (inválida ou sem permissão). Confira em “✨ IA”.');
+      if (r.status === 404) throw new Error(`O modelo “${modelo}” não foi encontrado. Em “✨ IA”, deixe o campo Modelo vazio para usar o padrão.`);
+      if (r.status === 429) throw new Error('Limite de uso da IA atingido. Espere alguns minutos e tente de novo.');
+      if (r.status >= 500) throw new Error('O serviço de IA está instável agora. Tente de novo em instantes.');
+      throw new Error('A IA recusou o pedido: ' + (det || 'erro ' + r.status));
+    }
+    let texto = '';
+    if (prov === 'gemini') {
+      const cand = corpo && corpo.candidates && corpo.candidates[0];
+      texto = cand && cand.content && cand.content.parts ? cand.content.parts.filter((p) => !p.thought).map((p) => p.text || '').join('') : '';
+      if (!texto && cand && cand.finishReason) throw new Error('A IA não respondeu (' + cand.finishReason + '). Tente reformular o pedido.');
+    } else {
+      texto = (corpo.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
+    }
+    return lerJSON(texto);
+  }
+  /* IA do site: serviço público e gratuito (Pollinations), sem chave.
+     Se não responder, quem chama usa o Assistente SSMA sem internet. */
+  const esperar = (ms, sinal) => new Promise((res, rej) => { const t = setTimeout(res, ms); if (sinal) sinal.addEventListener('abort', () => { clearTimeout(t); rej(new Error('Cancelado.')); }); });
+  async function chamarSite(sistema, usuario, sinal) {
+    const ctrl = new AbortController();
+    const limite = setTimeout(() => ctrl.abort(), 110000);
+    if (sinal) sinal.addEventListener('abort', () => ctrl.abort());
+    const corpo = { model: 'openai', messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }], jsonMode: true, response_format: { type: 'json_object' }, private: true, referrer: 'gerador-apresentacoes-ssma' };
+    try {
+      for (const url of ['https://text.pollinations.ai/openai', 'https://gen.pollinations.ai/v1/chat/completions']) {
+        for (let tent = 0; tent < 2; tent++) {
+          let r;
+          try { r = await fetch(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); }
+          catch (e) { if (sinal && sinal.aborted) throw new Error('Cancelado.'); break; }
+          if (r.status === 429 && tent === 0) { if (D.iaProgresso) D.iaProgresso('A IA gratuita está ocupada; tentando de novo em alguns segundos…'); await esperar(16000, sinal); continue; }
+          if (!r.ok) break;
+          const txt = await r.text();
+          let j = null; try { j = JSON.parse(txt); } catch (e) { /* texto puro */ }
+          const msg = j && j.choices && j.choices[0] && j.choices[0].message;
+          const conteudo = msg ? (typeof msg.content === 'string' ? msg.content : '') : (j && !j.choices ? JSON.stringify(j) : txt);
+          try { return lerJSON(conteudo); } catch (e) { break; }
+        }
+      }
+    } finally { clearTimeout(limite); }
+    const e = new Error('IA online indisponível'); e.fallback = true; throw e;
+  }
+  /* usa a IA online; se falhar (ou se o usuário escolheu o modo sem internet), usa o Assistente SSMA */
+  D.iaUltimaFonte = '';
+  async function comReserva(online, offline) {
+    const c = D.iaConfig();
+    const P = D.IA_PROVEDORES[c.provedor] || {};
+    if (P.tipo === 'offline') { D.iaUltimaFonte = 'assistente'; return offline(); }
+    if (P.tipo === 'site') {
+      try { const r = await online(); D.iaUltimaFonte = 'online'; return r; }
+      catch (e) { if (/Cancelado/.test(e.message)) throw e; D.iaUltimaFonte = 'assistente'; return offline(); }
+    }
+    D.iaUltimaFonte = 'online';
+    return online();
+  }
+
+  async function chamarCompativel(P, cfg, modelo, sistema, usuario, sinal, comJson) {
+    const url = ((P.urlEditavel && tem(cfg.url) ? cfg.url : P.url) || cfg.url || '').trim();
+    if (!url) throw new Error('Informe o endereço (URL) do serviço em “✨ IA”.');
+    if (!modelo) throw new Error('Informe o nome do modelo em “✨ IA”.');
+    const corpo = { model: modelo, messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }] };
+    if (comJson) corpo.response_format = { type: 'json_object' };
+    let r;
+    try {
+      r = await fetch(url, { method: 'POST', signal: sinal, headers: Object.assign({ 'Content-Type': 'application/json' }, tem(cfg.chave) ? { Authorization: 'Bearer ' + cfg.chave.trim() } : {}, url.indexOf('openrouter.ai') >= 0 ? { 'HTTP-Referer': location.origin === 'null' ? 'https://localhost' : location.origin, 'X-Title': 'Gerador de Apresentacoes SSMA' } : {}), body: JSON.stringify(corpo) });
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error('Cancelado.');
+      if (P.semChave) throw new Error('Não consegui falar com a IA do seu computador. Confira se o programa (Ollama ou LM Studio) está aberto e liberado para o site (veja o passo a passo em “✨ IA”).');
+      throw new Error('Não consegui falar com a IA. Verifique a internet. Se for “Outro”, confira a URL; alguns serviços não aceitam chamadas direto do navegador.');
+    }
+    let j = null;
+    try { j = await r.json(); } catch (e) { /* ok */ }
+    if (!r.ok) {
+      const det = (j && j.error && (j.error.message || j.error)) || '';
+      if (r.status === 400 && comJson && /response_format|json/i.test(String(det))) return chamarCompativel(P, cfg, modelo, sistema, usuario, sinal, false);
+      if (r.status === 401 || r.status === 403) throw new Error('A chave de API foi recusada (inválida ou sem permissão). Confira em “✨ IA”.');
+      if (r.status === 402) throw new Error('A conta do serviço de IA está sem crédito.');
+      if (r.status === 404) throw new Error(`O modelo “${modelo}” não foi encontrado. Confira o nome em “✨ IA”.`);
+      if (r.status === 429) throw new Error('Limite de uso da IA atingido. Espere alguns minutos e tente de novo.');
+      throw new Error('A IA recusou o pedido: ' + (String(det) || 'erro ' + r.status));
+    }
+    const msg = j && j.choices && j.choices[0] && j.choices[0].message;
+    return lerJSON(msg ? (typeof msg.content === 'string' ? msg.content : (msg.content || []).map((c) => c.text || '').join('')) : '');
+  }
+  /* IA rodando dentro do navegador (WebLLM + WebGPU): grátis e sem limite */
+  let motor = null, motorModelo = '';
+  D.iaProgresso = null; // a tela pode mostrar o progresso do download
+  async function chamarNavegador(modelo, sistema, usuario, sinal) {
+    if (!navigator.gpu) throw new Error('Este navegador ou computador não tem WebGPU, necessário para a IA no navegador. Use o Chrome ou o Edge atualizados, ou escolha outra opção em “✨ IA” (ex.: Gemini, grátis com limite).');
+    let lib = window.DSS_WEBLLM;
+    if (!lib) {
+      try { lib = await import('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm'); }
+      catch (e) { throw new Error('Não consegui baixar a IA do navegador. Verifique a internet (só a primeira vez precisa baixar).'); }
+    }
+    if (!motor || motorModelo !== modelo) {
+      const prog = (r) => { if (D.iaProgresso) D.iaProgresso(`Preparando a IA no seu computador: ${Math.round((r.progress || 0) * 100)}%. Na primeira vez baixa o modelo (pode levar alguns minutos); depois fica guardado.`); };
+      try {
+        motor = await lib.CreateMLCEngine(modelo, { initProgressCallback: prog }, { context_window_size: 8192 });
+        motorModelo = modelo;
+      } catch (e) { motor = null; throw new Error('Não deu para iniciar a IA no navegador (memória de vídeo insuficiente?). Tente o modelo “Leve” ou outra opção em “✨ IA”. Detalhe: ' + (e.message || e)); }
+    }
+    if (D.iaProgresso) D.iaProgresso('A IA do navegador está escrevendo… (em computadores comuns pode levar alguns minutos)');
+    if (sinal) sinal.addEventListener('abort', () => { try { motor.interruptGenerate(); } catch (e) { /* ok */ } });
+    const r = await motor.chat.completions.create({ messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }], response_format: { type: 'json_object' }, max_tokens: 5000 });
+    if (sinal && sinal.aborted) throw new Error('Cancelado.');
+    return lerJSON(r.choices[0].message.content);
+  }
+  function lerJSON(t) {
+    t = String(t || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+    try { return JSON.parse(t); } catch (e) { /* tenta recortar */ }
+    const a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { /* ok */ } }
+    throw new Error('A resposta da IA veio incompleta. Tente de novo (se for uma apresentação muito grande, peça menos slides).');
+  }
+  D.iaTestar = async () => {
+    const P = D.IA_PROVEDORES[D.iaConfig().provedor] || {};
+    if (P.tipo === 'offline') return `✓ Pronto! O Assistente SSMA funciona sem internet. Temas que ele conhece: ${D.temasConhecidos().length}.`;
+    if (P.tipo === 'site') {
+      try { await chamarSite('Responda só com JSON.', 'Responda {"ok": true}'); return '✓ Funcionando! A IA do site respondeu.'; }
+      catch (e) { if (/Cancelado/.test(e.message)) throw e; return '✓ Pronta. A parte online não respondeu agora; enquanto isso, o Assistente SSMA sem internet faz o trabalho.'; }
+    }
+    const r = await chamar('Responda só com JSON.', 'Responda {"ok": true}');
+    if (!(r && r.ok)) throw new Error('A IA respondeu, mas de um jeito inesperado.');
+    return '✓ Funcionando! A IA está pronta.';
+  };
+
+  /* ---------------- instruções para a IA ---------------- */
+  const ICONES = Object.keys(D.ICONS).join(', ');
+  const REGRAS_COMUNS = `
+REGRAS OBRIGATÓRIAS
+- Escreva em português do Brasil, simples e direto, para motoristas e equipes operacionais.
+- Uma mensagem por slide. Frases curtas.
+- NUNCA invente números, estatísticas, percentuais, valores, datas, nomes de pessoas, placas, nomes de empresas ou de clientes. Todo campo de número ("numero", "valor") fica vazio: "". O site mostra [PREENCHER] para o usuário colocar o dado real.
+- Não cite número de norma, lei ou artigo, a não ser que o usuário tenha citado.
+- O conteúdo precisa ser tecnicamente correto em segurança do trabalho e transporte. Na dúvida, seja genérico e oriente a consultar o procedimento da empresa e o SSMA.
+- Não repita o mesmo formato em dois slides seguidos.
+- Responda SOMENTE com JSON válido, sem texto fora do JSON.
+
+FORMATOS DE SLIDE (campo "formato") E CAMPOS DE CADA UM
+- "cards": "titulo" + "blocos" (1 a 4 itens {"icone","titulo","texto"}). Ícones possíveis: ${ICONES}.
+- "passos": "titulo" + "blocos" (2 a 4 itens {"titulo","texto"}), em ordem.
+- "foto": "titulo" + "frase" (o usuário coloca a foto depois).
+- "mensagem": "sobretitulo" + "frase" de impacto.
+- "numero": "titulo" + "legenda" (o que o número representa) + "unidade" opcional + "numero": "".
+- "grafico": "titulo" + "itens" (2 a 6 {"rotulo","valor": ""}) + "unidade" opcional.
+- "lista": "titulo" + "frase" com os itens separados por "\\n".
+- "duas_colunas": "titulo" + "blocos" com EXATAMENTE 2 itens {"titulo","texto"}; no "texto", itens separados por "\\n" (ex.: Certo × Errado).
+- "linha_tempo": "titulo" + "blocos" (3 a 6 {"titulo": etapa ou fase, "texto"}); não invente datas.
+- "secao": "titulo" + "frase" (divisor de seção).
+- "texto_imagem": "titulo" + "frase" (parágrafo de até 60 palavras).
+- "imagem": "titulo" + "frase" (legenda; o usuário coloca a imagem).
+- "tabela": "titulo" + "tabela" {"cab": [colunas], "linhas": [[...], ...]}, só com conteúdo qualitativo, sem números inventados.
+- "anexo": "titulo" (o usuário anexa a imagem ou PDF do documento).
+Todo slide pode ter "sobretitulo" (opcional) e DEVE ter "fala": o que o apresentador diz, de 2 a 5 frases naturais, sem ler o slide palavra por palavra.`;
+
+  const FORMATO_JSON = (livre) => `
+FORMATO DA RESPOSTA (JSON)
+{
+  "tema": "título curto da apresentação",
+  ${livre ? `"subtitulo": "linha de apoio curta",
+  "categoria": "ex.: Treinamento, Reunião de resultados, Integração",
+  "visual": um de [${Object.keys(D.VISUAIS).filter((k) => k !== 'personalizado').map((k) => `"${k}"`).join(', ')}] que combine com o assunto,` : `"tipo": um de [${Object.keys(D.TIPOS).map((k) => `"${k}"`).join(', ')}],`}
+  "objetivo": "uma frase",
+  "mensagem": "a frase principal que todos devem lembrar",
+  "capaFala": "fala de abertura (2 a 3 frases)",
+  "fimFala": "fala de encerramento (1 a 2 frases)",
+  "slides": [ { "formato": "...", ...campos do formato..., "fala": "..." } ],
+  "quiz": [ 3 perguntas { "pergunta": "...", "alternativas": ["a","b","c","d"], "correta": índice de 0 a 3 } sobre o conteúdo, com alternativas erradas plausíveis ]
+}
+Os "slides" NÃO incluem capa nem encerramento (o site cria esses dois).`;
+
+  const SISTEMA_DSS = `Você é especialista em SSMA (Segurança, Saúde e Meio Ambiente) de uma transportadora rodoviária de produtos perigosos e prepara o DSS (Diálogo de Segurança Semanal), apresentado em poucos minutos para motoristas e equipes de pátio.
+REGRAS DO DSS
+- Entre 6 e 13 slides de conteúdo (o total, com capa e encerramento, nunca passa de 15). Siga a quantidade pedida pelo usuário, se houver.
+- No máximo 4 blocos e cerca de 40 palavras por slide.
+- Varie os formatos (foto de impacto, cards, número em destaque, gráfico, passo a passo...).
+- Tipo "violacao": inclua um slide "violacoes" ({"formato":"violacoes","tipos":[tipos de violação de telemetria pertinentes]}), sem números, e no máximo um slide "naoanunciadas" ({"formato":"naoanunciadas"}).
+- Tipo "licao": inclua um slide "anexo" para o documento da lição aprendida.
+- Formatos extras do DSS: "violacoes" e "naoanunciadas" (só no tipo violação).
+${REGRAS_COMUNS}
+${FORMATO_JSON(false)}`;
+
+  const SISTEMA_LIVRE = `Você é especialista em criar apresentações corporativas claras e bem estruturadas, com foco em segurança, saúde, meio ambiente e operação de uma transportadora (mas atende qualquer assunto que o usuário pedir).
+REGRAS DA APRESENTAÇÃO
+- Siga a quantidade de slides pedida pelo usuário. Se ele não disser, use entre 8 e 14 slides de conteúdo.
+- Organize em começo, meio e fim; use "secao" para separar partes em apresentações longas.
+- Sem limite rígido de palavras, mas mantenha os slides fáceis de ler.
+${REGRAS_COMUNS}
+${FORMATO_JSON(true)}`;
+
+  /* ---------------- limpeza: só campos permitidos e nenhum número inventado ---------------- */
+  const str = (x, max) => String(x == null ? '' : x).slice(0, max || 600);
+  function limparSlide(s, livre) {
+    if (!s || !D.FORMATOS[s.formato]) return null;
+    if (livre && D.SO_DSS.includes(s.formato)) return null;
+    const o = { formato: s.formato, sobretitulo: str(s.sobretitulo, 80), titulo: str(s.titulo, 120), frase: str(s.frase, 900), fala: str(s.fala, 1500), unidade: str(s.unidade, 20), legenda: str(s.legenda, 200) };
+    if (Array.isArray(s.blocos)) o.blocos = s.blocos.slice(0, s.formato === 'linha_tempo' ? 6 : 4).map((b) => ({ icone: D.ICONS[b && b.icone] ? b.icone : '', titulo: str(b && b.titulo, 90), texto: str(b && b.texto, 500) }));
+    if (Array.isArray(s.itens)) o.itens = s.itens.slice(0, 6).map((i) => ({ rotulo: str(i && i.rotulo, 60), valor: '' }));
+    if (Array.isArray(s.tipos)) o.tipos = s.tipos.slice(0, D.LIMITES.tipos).map((t) => str(t, 60));
+    if (s.tabela && Array.isArray(s.tabela.cab)) {
+      const cab = s.tabela.cab.slice(0, 6).map((c) => str(c, 60));
+      o.tabela = { cab, linhas: (s.tabela.linhas || []).slice(0, 12).map((l) => cab.map((_, k) => str(Array.isArray(l) ? l[k] : '', 160))) };
+    }
+    if (s.formato === 'anexo') o.anexoTipo = ['licao', 'boletim', 'outro'].includes(s.anexoTipo) ? s.anexoTipo : (livre ? 'outro' : 'licao');
+    o.numero = ''; // números sempre pelo usuário
+    return D.novoSlide(o.formato, o);
+  }
+  function limparQuiz(q) {
+    if (!Array.isArray(q)) return null;
+    const out = q.slice(0, 3).map((x) => ({ pergunta: str(x && x.pergunta, 300), alternativas: [0, 1, 2, 3].map((k) => str(x && x.alternativas && x.alternativas[k], 300)), correta: Math.max(0, Math.min(3, parseInt(x && x.correta, 10) || 0)) }));
+    while (out.length < 3) out.push({ pergunta: '', alternativas: ['', '', '', ''], correta: 0 });
+    return out;
+  }
+
+  /* ---------------- gerar apresentação inteira ---------------- */
+  D.iaGerarApresentacao = (pedido, base, sinal) => comReserva(() => gerarOnline(pedido, base, sinal), () => D.assistenteGerar(pedido, base));
+  async function gerarOnline(pedido, base, sinal) {
+    const livre = base.modo === 'livre';
+    const extras = [];
+    if (!livre && base.tipo && base.tipo !== 'auto') extras.push(`Tipo de DSS: ${base.tipo}.`);
+    if (tem(base.publico)) extras.push(`Público: ${base.publico}.`);
+    if (base.qtd) extras.push(`Quantidade de slides de conteúdo: ${base.qtd}.`);
+    const j = await chamar(livre ? SISTEMA_LIVRE : SISTEMA_DSS, `Pedido do usuário: ${pedido}\n${extras.join('\n')}`, sinal);
+    const dados = Object.assign({}, base, {
+      tema: str(j.tema, 120) || pedido.slice(0, 90), objetivo: str(j.objetivo, 300), mensagem: str(j.mensagem, 300),
+      capaFala: str(j.capaFala, 1000), fimFala: str(j.fimFala, 800)
+    });
+    if (livre) {
+      dados.subtitulo = str(j.subtitulo, 140); dados.categoria = str(j.categoria, 40);
+      if (!base.visual || base.visual === 'auto') dados.visual = D.VISUAIS[j.visual] && j.visual !== 'personalizado' ? j.visual : 'corporativo';
+    } else if (!base.tipo || base.tipo === 'auto') dados.tipo = D.TIPOS[j.tipo] ? j.tipo : 'comportamental';
+    delete dados.publico; delete dados.qtd;
+    const p = D.normalizarProjeto(Object.assign({ modo: livre ? 'livre' : 'dss' }, dados));
+    p.slides = (Array.isArray(j.slides) ? j.slides : []).map((s) => limparSlide(s, livre)).filter(Boolean);
+    if (!livre) p.slides = p.slides.slice(0, D.LIMITES.slides - 2);
+    if (!p.slides.length) throw new Error('A IA não devolveu slides. Tente descrever o tema com um pouco mais de detalhe.');
+    const q = limparQuiz(j.quiz); if (q) p.quiz = q;
+    if (p.slides.length < 3) throw new Error('Resposta curta demais.');
+    p.geradoPorIA = true;
+    return p;
+  }
+
+  /* ---------------- refazer um slide ---------------- */
+  D.iaRefazerSlide = (p, idx, instrucao, sinal) => comReserva(() => refazerOnline(p, idx, instrucao, sinal), () => {
+    const r = D.assistenteRefazer(p, idx, instrucao);
+    if (!r) throw new Error('Para este formato o assistente sem internet não tem outra versão. Troque o formato na lista acima.');
+    return r;
+  });
+  async function refazerOnline(p, idx, instrucao, sinal) {
+    const livre = p.modo === 'livre';
+    const s = p.slides[idx];
+    const contexto = p.slides.map((x, k) => `${k + 2}. [${x.formato}] ${x.titulo || x.frase || ''}`.slice(0, 120)).join('\n');
+    const atual = JSON.stringify({ formato: s.formato, sobretitulo: s.sobretitulo, titulo: s.titulo, frase: s.frase, blocos: s.blocos, itens: s.itens.map((i) => ({ rotulo: i.rotulo })), legenda: s.legenda, unidade: s.unidade, tabela: s.tabela, fala: s.fala });
+    const sist = (livre ? SISTEMA_LIVRE : SISTEMA_DSS).replace(/FORMATO DA RESPOSTA \(JSON\)[\s\S]*$/, '') + `
+FORMATO DA RESPOSTA: um único objeto JSON de slide, por exemplo {"formato":"cards","titulo":"...","blocos":[...],"fala":"..."}.`;
+    const usuario = `Apresentação: “${p.tema}”${p.objetivo ? ' — objetivo: ' + p.objetivo : ''}.
+Slides atuais:
+${contexto}
+Refaça o slide ${idx + 2}. Conteúdo atual: ${atual}
+${tem(instrucao) ? 'Pedido do usuário para este slide: ' + instrucao : 'Melhore o texto e, se fizer sentido, escolha um formato mais adequado (diferente dos slides vizinhos).'}`;
+    const j = await chamar(sist, usuario, sinal);
+    const novo = limparSlide(j.slide || j, livre);
+    if (!novo) throw new Error('A IA devolveu um slide inválido. Tente de novo.');
+    novo.id = s.id;
+    if (s.foto) novo.foto = s.foto;
+    if (s.anexo) novo.anexo = s.anexo;
+    if (s.formato === novo.formato && s.formato === 'violacoes') { novo.filiais = s.filiais; novo.tipos = s.tipos; }
+    return D.normalizar(novo);
+  }
+
+  /* ---------------- quiz e falas ---------------- */
+  const resumo = (p) => `Apresentação “${p.tema}”. Objetivo: ${p.objetivo || '-'}. Mensagem: ${p.mensagem || '-'}.
+Conteúdo dos slides:
+${p.slides.map((s, k) => `${k + 2}. ${[s.titulo, s.frase, ...s.blocos.map((b) => [b.titulo, b.texto].filter(tem).join(': '))].filter(tem).join(' | ')}`).join('\n')}`;
+  D.iaGerarQuiz = (p, sinal) => comReserva(() => quizOnline(p, sinal), () => D.assistenteQuiz(p));
+  async function quizOnline(p, sinal) {
+    const j = await chamar(`Você cria quizzes de verificação de aprendizagem em português do Brasil, simples, para equipes operacionais. Nunca invente números. Responda SOMENTE com JSON: {"quiz":[3 itens {"pergunta","alternativas":[4 textos],"correta": índice 0-3}]}. Alternativas erradas plausíveis; varie a posição da correta.`, resumo(p), sinal);
+    const q = limparQuiz(j.quiz || j);
+    if (!q || !q[0].pergunta) throw new Error('Quiz vazio.');
+    return q;
+  }
+  D.iaGerarFalas = (p, sinal) => comReserva(() => falasOnline(p, sinal), () => D.assistenteFalas(p));
+  async function falasOnline(p, sinal) {
+    const j = await chamar(`Você escreve a fala do apresentador de cada slide, em português do Brasil, natural, de 2 a 5 frases por slide, sem ler o slide palavra por palavra. Nunca invente números. Responda SOMENTE com JSON: {"capaFala":"...","falas":["fala do slide 2","fala do slide 3",...],"fimFala":"..."} com exatamente ${p.slides.length} falas.`, resumo(p), sinal);
+    if (!Array.isArray(j.falas) || !j.falas.length) throw new Error('Falas vazias.');
+    return { capa: str(j.capaFala, 1000), falas: j.falas.map((f) => str(f, 1500)), fim: str(j.fimFala, 800) };
+  }
+
+  /* ---------------- cenas da animação ---------------- */
+  D.iaGerarCenas = (pedido, sinal) => comReserva(() => cenasOnline(pedido, sinal), () => D.assistenteCenas(pedido));
+  async function cenasOnline(pedido, sinal) {
+    const modelos = Object.entries(D.MODELOS_CENA).map(([k, m]) => `"${k}": ${m.nome} — ${m.dica} Campos: ${m.campos.join(', ')}.`).join('\n');
+    const j = await chamar(`Você roteiriza animações curtas (20 a 60 segundos), sem narração, de segurança para uma transportadora de produtos perigosos, em português do Brasil. Textos curtíssimos (título até 8 palavras, texto até 14 palavras). NUNCA invente números: o campo "numero" fica sempre "".
+Modelos de cena disponíveis:
+${modelos}
+Ícones possíveis: ${ICONES}.
+Comece com "abertura" e termine com "encerramento". Use de 5 a 10 cenas. Duração de cada cena entre 3 e 7 segundos.
+Responda SOMENTE com JSON: {"tema":"...","cenas":[{"modelo":"...","titulo":"...","texto":"...","icone":"...","duracao":4}]}. Na cena "lista", os itens vão no "texto" separados por "\\n".`, `Pedido: ${pedido}`, sinal);
+    const cenas = (j.cenas || []).filter((c) => c && D.MODELOS_CENA[c.modelo]).slice(0, D.LIMITE_CENAS).map((c) => {
+      const extra = { titulo: str(c.titulo, 90), texto: str(c.texto, 300), numero: '', duracao: Math.max(2, Math.min(12, parseInt(c.duracao, 10) || D.MODELOS_CENA[c.modelo].dur)) };
+      if (D.ICONS[c.icone]) extra.icone = c.icone;
+      return D.novaCena(c.modelo, extra);
+    });
+    if (!cenas.length) throw new Error('A IA não devolveu cenas. Tente descrever melhor.');
+    return { tema: str(j.tema, 100) || pedido.slice(0, 80), cenas };
+  }
+})();
+
+/* ---------------- IMAGENS COM IA (estilo “Dreamina”) ---------------- */
+(function () {
+  const D = window.DSS;
+  const tem = (s) => s != null && String(s).trim() !== '';
+  D.ESTILOS_IMAGEM = {
+    foto: 'Foto realista', ilustracao: 'Ilustração plana (flat)', colagem: 'Colagem de papel recortado (como a animação)', '3d': 'Ilustração 3D', aquarela: 'Aquarela'
+  };
+  const ESTILO_EN = {
+    foto: 'realistic professional photograph, natural light, sharp focus',
+    ilustracao: 'clean flat vector illustration, simple shapes, limited palette',
+    colagem: 'cut paper collage, layered paper textures with soft shadows, stop-motion look',
+    '3d': 'soft 3D render, clay style, studio lighting',
+    aquarela: 'watercolor illustration, soft washes'
+  };
+  D.iaImagemPronta = () => { const c = D.iaConfig(); return c.img === 'site' || (c.img !== 'nenhum' && !!D.chaveDe(c.img === 'openai' ? 'openai' : 'gemini')); };
+  async function imagemSite(prompt, modelo, sinal) {
+    const ctrl = new AbortController();
+    const limite = setTimeout(() => ctrl.abort(), 120000);
+    if (sinal) sinal.addEventListener('abort', () => ctrl.abort());
+    const q = `?width=1280&height=720&nologo=true&model=${encodeURIComponent(modelo || 'flux')}&seed=${Math.floor(Math.random() * 1e6)}&referrer=gerador-apresentacoes-ssma`;
+    const enc = encodeURIComponent(prompt.slice(0, 1200));
+    try {
+      for (const base of ['https://image.pollinations.ai/prompt/', 'https://gen.pollinations.ai/image/']) {
+        for (let tent = 0; tent < 2; tent++) {
+          let r;
+          try { r = await fetch(base + enc + q, { signal: ctrl.signal }); } catch (e) { if (sinal && sinal.aborted) throw new Error('Cancelado.'); break; }
+          if (r.status === 429 && tent === 0) { if (D.iaProgresso) D.iaProgresso('O gerador gratuito está ocupado; tentando de novo em alguns segundos…'); await esperar(16000, sinal); continue; }
+          if (!r.ok) break;
+          const b = await r.blob();
+          if (!/^image\//.test(b.type) && b.size < 2000) break;
+          return await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); });
+        }
+      }
+    } finally { clearTimeout(limite); }
+    throw new Error('O gerador de imagens gratuito não respondeu agora. Tente de novo em alguns segundos.');
+  }
+  /* descrição inicial da imagem, montada a partir do slide */
+  D.sugestaoImagem = function (p, s) {
+    const partes = [s && s.titulo, s && s.frase].filter(tem).join('. ');
+    return `${partes || p.tema}. Contexto: ${p.tema}${p.modo === 'livre' ? '' : ', transporte rodoviário de produtos perigosos (caminhão-tanque)'}.`;
+  };
+  D.iaGerarImagem = async function (descricao, estilo, cores, sinal) {
+    const c = D.iaConfig();
+    if (c.img === 'nenhum') throw new Error('A geração de imagens está desligada em “✨ IA”.');
+    const prompt = `${ESTILO_EN[estilo] || ESTILO_EN.foto}. Wide 16:9 landscape image for a workplace safety presentation slide. Scene: ${descricao}
+Color accents: ${cores}. Show correct safety behavior and proper PPE when people appear. No text, no letters, no numbers, no logos, no brand names, no license plates, no recognizable real people.`;
+    if (c.img === 'site') return imagemSite(prompt, c.imgModelo, sinal);
+    const prov = c.img === 'openai' ? 'openai' : 'gemini';
+    const chave = D.chaveDe(prov);
+    if (!tem(chave)) { const e = new Error(`Para gerar imagens com ${D.IA_IMAGEM[prov].nome}, cadastre a chave desse serviço em “✨ IA”.`); e.semChave = true; throw e; }
+    const modelo = tem(c.imgModelo) ? c.imgModelo.trim() : D.IA_IMAGEM[prov].modelo;
+    let r, j;
+    const falha = (e) => { if (e.name === 'AbortError') throw new Error('Cancelado.'); throw new Error('Não consegui falar com o serviço de imagens. Verifique a internet.'); };
+    if (prov === 'gemini') {
+      const pedir = (comAspecto) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+        method: 'POST', signal: sinal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave.trim() },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: Object.assign({ responseModalities: ['IMAGE'] }, comAspecto ? { imageConfig: { aspectRatio: '16:9' } } : {}) })
+      });
+      try { r = await pedir(true); if (r.status === 400) { const t = await r.clone().text(); if (/imageConfig|aspect/i.test(t)) r = await pedir(false); } } catch (e) { falha(e); }
+      try { j = await r.json(); } catch (e) { j = null; }
+      if (!r.ok) erroImagem(r.status, j && j.error && j.error.message, modelo);
+      const parts = (j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+      const im = parts.find((x) => x.inlineData || x.inline_data);
+      if (!im) throw new Error('A IA não devolveu imagem (pode ter recusado o pedido). Tente descrever de outro jeito.');
+      const d = im.inlineData || im.inline_data;
+      return `data:${d.mimeType || d.mime_type || 'image/png'};base64,${d.data}`;
+    }
+    try {
+      r = await fetch('https://api.openai.com/v1/images/generations', { method: 'POST', signal: sinal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + chave.trim() }, body: JSON.stringify({ model: modelo, prompt, size: '1536x1024', n: 1 }) });
+    } catch (e) { falha(e); }
+    try { j = await r.json(); } catch (e) { j = null; }
+    if (!r.ok) erroImagem(r.status, j && j.error && j.error.message, modelo);
+    const b64 = j && j.data && j.data[0] && j.data[0].b64_json;
+    if (b64) return 'data:image/png;base64,' + b64;
+    if (j && j.data && j.data[0] && j.data[0].url) return j.data[0].url;
+    throw new Error('A IA não devolveu imagem. Tente de novo.');
+  };
+  function erroImagem(st, det, modelo) {
+    det = det || '';
+    if (st === 400 && /api key/i.test(det)) throw new Error('A chave de API não é válida. Confira em “✨ IA”.');
+    if (st === 401 || st === 403) throw new Error('A chave foi recusada para gerar imagens. Em alguns serviços, gerar imagem exige faturamento (cartão) ativado.');
+    if (st === 404) throw new Error(`O modelo de imagem “${modelo}” não foi encontrado. Em “✨ IA”, confira o nome do modelo de imagem.`);
+    if (st === 429) throw new Error('Limite de uso atingido. No plano gratuito, gerar imagem pode não estar liberado: ative o faturamento ou tente mais tarde.');
+    throw new Error('O serviço de imagens recusou o pedido: ' + (det || 'erro ' + st));
+  }
+})();

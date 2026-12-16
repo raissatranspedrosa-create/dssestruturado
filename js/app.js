@@ -48,13 +48,13 @@
   })();
 
   /* ================= UTILIDADES ================= */
-  function toast(msg, tipo) {
+  function toast(msg, tipo, ms) {
     const t = document.createElement('div');
     t.className = 'toast ' + (tipo || '');
     t.textContent = msg;
     document.body.appendChild(t);
     setTimeout(() => t.classList.add('vis'), 10);
-    setTimeout(() => { t.classList.remove('vis'); setTimeout(() => t.remove(), 300); }, 3200);
+    setTimeout(() => { t.classList.remove('vis'); setTimeout(() => t.remove(), 300); }, ms || 3200);
   }
   function baixar(nome, blob) {
     const a = document.createElement('a');
@@ -66,6 +66,7 @@
   }
   const slug = (s) => String(s || 'dss').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'dss';
   D.nomeArquivo = function (p, ext) {
+    if (p.modo === 'livre') return 'Apresentacao_' + slug(p.tema) + '.' + ext;
     const s = p.semana || {};
     const partes = ['DSS'];
     if (s.n) partes.push(s.n + 'a_semana');
@@ -164,7 +165,9 @@
       if (telaAtual === 'editar') return await telaEditor(id);
       if (telaAtual === 'previa') return await telaPrevia(id);
       if (telaAtual === 'apresentar') return await telaApresentar(id);
-      if (telaAtual === 'animacao') return telaAnimacao();
+      if (telaAtual === 'ia') return telaIA();
+      if (telaAtual === 'animacao') return await telaAnimacao();
+      if (telaAtual === 'anim') return await telaAnimEditor(id);
       return await telaInicio(id);
     } catch (e) {
       console.error(e);
@@ -173,7 +176,7 @@
   }
   async function projetoOuErro(id) {
     const p = id && (await Store.pegar(id));
-    if (!p) {
+    if (!p || p.kind === 'anim') {
       app.innerHTML = `<div class="pagina"><div class="painel"><h2>DSS não encontrada</h2><p>Este projeto não está salvo neste navegador. Se você tem o arquivo <b>.json</b>, use “Abrir projeto”.</p><a class="btn" href="#/galeria">Ver meus projetos</a></div></div>`;
       return null;
     }
@@ -198,36 +201,170 @@
       o = o || {};
       return `<div class="f up"><span>${rot}</span><div class="up-row">${v ? `<img class="up-mini" src="${v}" alt="">` : '<div class="up-mini vazio">sem arquivo</div>'}
 <label class="btn sec pq">Enviar…<input type="file" hidden accept="${o.accept || 'image/*'}" data-up="${b}" data-kind="${o.kind || 'foto'}"></label>
+${o.kind === 'foto' ? `<button class="btn pq" data-act="ia-imagem" data-b="${b}" type="button">✨ Gerar com IA</button>` : ''}
 ${v ? `<button class="btn link pq" data-act="rm-img" data-b="${b}">Remover</button>` : ''}</div>${o.dica ? `<small>${o.dica}</small>` : ''}</div>`;
     }
   };
   const semanaOpcoes = { '': 'Escolha', 1: '1ª', 2: '2ª', 3: '3ª', 4: '4ª', 5: '5ª' };
   const mesOpcoes = Object.assign({ '': 'Escolha' }, ...D.MESES.map((m, i) => ({ [i]: m })));
 
+  /* ================= AJUDANTES: IA ocupada ================= */
+  function ocupado(msg) {
+    const ctrl = new AbortController();
+    const el = document.createElement('div');
+    el.className = 'ocupado';
+    el.innerHTML = `<div class="ocupado-box"><div class="giro"></div><b>${esc(msg)}</b><small>Costuma levar de 20 segundos a 1 minuto.</small><button class="btn sec pq">Cancelar</button></div>`;
+    el.querySelector('button').onclick = () => ctrl.abort();
+    document.body.appendChild(el);
+    D.iaProgresso = (m) => { const s = el.querySelector('small'); if (s) s.textContent = m; };
+    return { sinal: ctrl.signal, fim: () => { el.remove(); D.iaProgresso = null; } };
+  }
+  function erroIA(e) {
+    if (e && e.semChave) { toast('Configure a IA primeiro: cole a sua chave de API.', 'aviso', 5000); location.hash = '#/ia'; return; }
+    if (e && /Cancelado/.test(e.message)) { toast('Cancelado.'); return; }
+    toast((e && e.message) || 'A IA não respondeu.', 'erro', 9000);
+  }
+  D.ocupado = ocupado;
+  /* janela para descrever a imagem que a IA vai criar */
+  function pedirImagem(inicial) {
+    return new Promise((res) => {
+      const el = document.createElement('div');
+      el.className = 'ocupado';
+      el.innerHTML = `<form class="ocupado-box img-box"><b>✨ Gerar imagem com IA</b>
+<label class="f"><span>Descreva a imagem</span><textarea rows="4" name="d">${esc(inicial)}</textarea></label>
+<label class="f"><span>Estilo</span><select name="e">${Object.entries(D.ESTILOS_IMAGEM).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select></label>
+<small>A imagem sai sem textos, logotipos ou pessoas reais identificáveis. Confira antes de usar.</small>
+<div class="acoes"><button class="btn" type="submit">Gerar</button><button class="btn sec" type="button" data-x="1">Cancelar</button></div></form>`;
+      document.body.appendChild(el);
+      const f = el.querySelector('form');
+      f.onsubmit = (e) => { e.preventDefault(); const r = { descricao: f.d.value.trim(), estilo: f.e.value }; el.remove(); res(r.descricao ? r : null); };
+      el.querySelector('[data-x]').onclick = () => { el.remove(); res(null); };
+      f.d.focus();
+    });
+  }
+  async function gerarImagemIA(contexto, aoPronto) {
+    const pedido = await pedirImagem(D.sugestaoImagem(contexto.p, contexto.s));
+    if (!pedido) return;
+    const oc = ocupado('A IA está criando a imagem…');
+    try {
+      const v = D.visual(contexto.p);
+      let src = await D.iaGerarImagem(pedido.descricao, pedido.estilo, `${v.escuro} and ${v.acento}`, oc.sinal);
+      const blob = await (await fetch(src)).blob();
+      await aoPronto(await comprimir(blob, 1920, 'image/jpeg', 0.88));
+      toast('Imagem criada. Se não gostar, clique em Gerar de novo.');
+    } catch (err) { erroIA(err); } finally { oc.fim(); }
+  }
+
+  /* ================= TELA: CONFIGURAR IA ================= */
+  const temasHTML = () => `<h3>Temas que o Assistente SSMA já sabe escrever (${D.temasConhecidos().length})</h3><div class="temas-lista">${D.temasConhecidos().map((t) => `<span>${esc(t)}</span>`).join('')}</div>`;
+  function telaIA() {
+    const c = D.iaConfig();
+    const P = D.IA_PROVEDORES[c.provedor] || D.IA_PROVEDORES.gemini;
+    const ajuda = {
+      navegador: `<ol><li>Use o <b>Chrome</b> ou o <b>Edge</b> atualizados num computador (de preferência com placa de vídeo).</li><li>Escolha o modelo <b>Leve</b> e clique em <b>Testar conexão</b>. Na primeira vez a IA é baixada (≈2 GB) e fica guardada no navegador.</li><li>Depois disso funciona <b>sem chave, sem custo e sem limite</b>, e o texto não sai do seu computador.</li></ol><p class="dica">É uma IA menor que o Gemini e o Claude: os textos podem sair mais simples. Se o computador for fraco, prefira o Gemini (grátis com limite).</p>`,
+      ollama: `<ol><li>Instale o <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama</a>.</li><li>No terminal (Prompt de Comando), baixe um modelo: <code>ollama pull qwen2.5:7b</code>.</li><li>Libere o site: no Windows, crie a variável de ambiente <code>OLLAMA_ORIGINS</code> com o valor <code>*</code> e reinicie o Ollama.</li><li>Volte aqui e clique em <b>Testar conexão</b>. Se o Chrome perguntar sobre “acesso à rede local”, clique em Permitir.</li></ol>`,
+      lmstudio: `<ol><li>Instale o <a href="https://lmstudio.ai" target="_blank" rel="noopener">LM Studio</a> e baixe um modelo (ex.: Qwen 2.5 7B Instruct).</li><li>Na aba <b>Developer</b>, ligue o servidor e ative <b>Enable CORS</b>.</li><li>Copie aqui o nome do modelo carregado e clique em <b>Testar conexão</b>.</li></ol>`,
+      site: `<p><b>Não precisa fazer nada.</b> Funciona em qualquer computador, sem chave e sem cadastro.</p><ul><li><b>Com internet:</b> usa uma IA gratuita (serviço público Pollinations) que escreve sobre qualquer assunto.</li><li><b>Sem internet ou se ela estiver ocupada:</b> o <b>Assistente SSMA</b> do site assume na hora, sem limite, com a base de temas de segurança abaixo.</li></ul><p class="dica">Com a IA online, o pedido e os textos passam pelo serviço público gratuito: não coloque dados pessoais ou sigilosos. Se preferir que nada saia do computador, escolha “Assistente SSMA sem internet”.</p>${temasHTML()}`,
+      offline: `<p>Funciona <b>sem internet, na hora e sem limite</b>, em qualquer computador. Escreve DSS e apresentações completas (textos, falas, quiz e cenas) para os temas da base abaixo. Para assunto fora da base, monta a estrutura com textos gerais para você completar.</p>${temasHTML()}`,
+      gemini: `<ol><li>Entre em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> com a sua conta Google.</li><li>Clique em <b>Create API key</b> e copie a chave.</li><li>Cole aqui, clique em <b>Salvar</b> e em <b>Testar conexão</b>.</li></ol><p class="dica">O plano gratuito tem limite por minuto e por dia. Nele, o Google pode usar o que você envia para melhorar os produtos dele: não coloque dados pessoais ou sigilosos.</p>`
+    }[c.provedor] || (P.site ? `<p>Crie a chave em <a href="${P.site}" target="_blank" rel="noopener">${P.site.replace('https://', '')}</a>, cole aqui e clique em <b>Testar conexão</b>.${P.dicaModelo ? ' Modelo: ' + P.dicaModelo + '.' : ''}</p>` : '<p>Informe a URL do endpoint <code>/chat/completions</code>, a chave e o nome do modelo do serviço.</p>');
+    const img = D.IA_IMAGEM[c.img] ? c.img : 'gemini';
+    app.innerHTML = `<div class="pagina"><section class="painel" style="max-width:860px">
+<h2>✨ Configurar a IA</h2>
+<p class="sub">Com a IA ligada, o site escreve a DSS, a apresentação, as falas, o quiz e as cenas a partir do tema que você pedir, e também cria imagens. As chaves ficam salvas <b>só neste navegador</b>.</p>
+<form id="form-ia" class="grade">
+${F.sel('Serviço de IA para textos', 'provedor', Object.fromEntries(Object.entries(D.IA_PROVEDORES).map(([k, v]) => [k, v.nome])), c.provedor)}
+${P.semChave ? '' : `<label class="f"><span>Chave de API</span><input type="password" data-b="chave" value="${esc(c.chave)}" placeholder="Cole aqui a sua chave" autocomplete="off" spellcheck="false"></label>`}
+${P.urlEditavel ? F.inp('Endereço (URL)', 'url', c.url || P.url, { ph: 'https://…/v1/chat/completions' }) : ''}
+${P.modelos ? F.sel('Modelo', 'modelo', P.modelos, c.modelo || P.modelo) : F.inp(`Modelo${P.modelo ? ' (opcional, vazio = ' + P.modelo + ')' : ''}`, 'modelo', c.modelo, { ph: P.modelo || P.dicaModelo || 'nome do modelo' })}
+<div class="acoes"><button class="btn" type="submit">Salvar</button><button class="btn sec" type="button" data-act="testar">Testar conexão</button>${P.semChave ? '' : '<button class="btn link perigo" type="button" data-act="apagar-chave">Apagar chave</button>'}</div>
+<div id="ia-status"></div>
+<div class="como-chave">${ajuda}</div>
+<h3 class="sep">Imagens com IA (estilo Dreamina)</h3>
+${F.sel('Serviço de imagens', 'img', Object.fromEntries(Object.entries(D.IA_IMAGEM).map(([k, v]) => [k, v.nome])), img)}
+${img === 'nenhum' || img === 'site' ? (img === 'site' ? '<small class="dica">Grátis e sem chave; quando o serviço está ocupado, pode demorar ou pedir para tentar de novo em alguns segundos.</small>' : '') : `${img !== c.provedor ? `<label class="f"><span>Chave de API de ${img === 'openai' ? 'OpenAI' : 'Google Gemini'}</span><input type="password" data-b="chaveImg" value="${esc(D.chaveDe(img))}" placeholder="Cole aqui a chave para imagens" autocomplete="off"></label>` : '<small class="dica">Usa a mesma chave de cima.</small>'}
+${F.inp('Modelo de imagem (opcional, vazio = ' + D.IA_IMAGEM[img].modelo + ')', 'imgModelo', c.imgModelo, { ph: D.IA_IMAGEM[img].modelo })}
+<small class="dica">${img === 'site' ? 'Grátis e sem chave; quando o serviço está ocupado, pode demorar ou pedir para tentar de novo em alguns segundos.' : 'No Gemini gratuito pode exigir ativar o faturamento; na OpenAI é pago por imagem.'}</small>`}
+<div class="acoes"><button class="btn" type="submit">Salvar</button></div>
+</form>
+<div class="como-chave"><h3>Importante</h3><p class="dica">A IA pode errar. Revise tudo antes de apresentar. Ela foi instruída a nunca inventar números: indicadores ficam como [PREENCHER] para você colocar os dados reais. Sem IA, o site continua funcionando no modo manual.</p></div>
+</section></div>`;
+    const form = $('#form-ia');
+    const val = (k) => { const el = $(`[data-b=${k}]`, form); return el ? el.value.trim() : null; };
+    const ler = () => {
+      const o = { provedor: val('provedor'), img: val('img') };
+      const ch = val('chave'); if (ch !== null) o.chave = ch; else o.chave = D.chaveDe(o.provedor);
+      const m = val('modelo'); o.modelo = m || '';
+      const u = val('url'); if (u !== null) o.url = u;
+      const im = val('imgModelo'); if (im !== null) o.imgModelo = im;
+      const ci = val('chaveImg'); if (ci !== null && o.img !== o.provedor) o.chaves = { [o.img]: ci };
+      return o;
+    };
+    form.addEventListener('change', (e) => {
+      if (e.target.dataset.b === 'provedor') { const atual = ler(); D.iaSalvarConfig({ provedor: atual.provedor, chave: D.chaveDe(atual.provedor), modelo: '', url: '', img: atual.img }); telaIA(); }
+      if (e.target.dataset.b === 'img') { D.iaSalvarConfig(Object.assign(ler(), { imgModelo: '' })); telaIA(); }
+    });
+    form.addEventListener('submit', (e) => { e.preventDefault(); D.iaSalvarConfig(ler()); toast('Configuração salva neste navegador.'); });
+    app.onclick = async (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      if (b.dataset.act === 'apagar-chave') { if (!confirm('Apagar a chave deste serviço deste navegador?')) return; D.iaSalvarConfig(Object.assign(ler(), { chave: '' })); telaIA(); toast('Chave apagada.'); }
+      if (b.dataset.act === 'testar') {
+        D.iaSalvarConfig(ler());
+        const st = $('#ia-status'); st.className = 'ia-st'; st.textContent = 'Testando…';
+        D.iaProgresso = (m) => { st.textContent = m; };
+        try { const msg = await D.iaTestar(); st.className = 'ia-st ok'; st.textContent = msg; }
+        catch (err) { st.className = 'ia-st erro'; st.textContent = '✕ ' + (err.message || err); }
+        finally { D.iaProgresso = null; }
+      }
+    };
+  }
+
   /* ================= TELA: INÍCIO ================= */
+  const tipoOpcoes = Object.assign({ auto: 'A IA escolhe' }, D.TIPOS);
+  const visualOpcoes = () => Object.assign({ auto: 'A IA escolhe' }, Object.fromEntries(Object.entries(D.VISUAIS).filter(([k]) => k !== 'personalizado').map(([k, v]) => [k, v.nome])));
   async function telaInicio(baseId) {
     let base = null;
     if (baseId) base = await Store.pegar(baseId);
     const hoje = new Date();
-    const v = base ? D.normalizarProjeto(base) : { semana: { n: '', mes: hoje.getMonth(), ano: hoje.getFullYear() }, tema: '', tipo: 'comportamental', objetivo: '', mensagem: '', corAcento: '' };
-    const recentes = (await Store.todos()).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')).slice(0, 3).map(D.normalizarProjeto);
+    const baseLivre = base && base.modo === 'livre';
+    const v = base && !baseLivre ? D.normalizarProjeto(base) : { semana: { n: '', mes: hoje.getMonth(), ano: hoje.getFullYear() }, tema: '', tipo: 'comportamental', objetivo: '', mensagem: '', corAcento: '' };
+    const vl = baseLivre ? D.normalizarProjeto(base) : D.normalizarProjeto({ modo: 'livre', visual: 'corporativo' });
+    const recentes = (await Store.todos()).filter((x) => x.kind !== 'anim').sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || '')).slice(0, 3).map(D.normalizarProjeto);
     const exemplos = D.EXEMPLOS.map((ex) => D.projetoDeExemplo(ex, { n: '', mes: hoje.getMonth(), ano: hoje.getFullYear() }));
+    const iaOk = D.iaPronta();
+    const amostra = (k) => D.normalizarProjeto({ modo: 'livre', visual: k, tema: 'Título da apresentação', subtitulo: 'Subtítulo', categoria: 'Apresentação', corPrincipal: '#5B2C83', corAcento: k === 'personalizado' ? '#F59E0B' : '' });
 
     app.innerHTML = `<div class="pagina">
-<section class="hero">
-  <div class="hero-txt">
-    <div class="eyebrow">SSMA · Segurança, Saúde e Meio Ambiente</div>
-    <h1>Monte a DSS da semana em poucos minutos</h1>
-    <p>Você informa o <b>tema</b> e a <b>mensagem principal</b>. O site monta a estrutura dos slides no padrão visual da empresa; você completa os textos, confere a prévia e apresenta ou baixa em PDF.</p>
-    <ol class="passos-hero"><li><b>1.</b> Preencha o tema</li><li><b>2.</b> Complete os slides</li><li><b>3.</b> Apresente ou baixe</li></ol>
-    <p class="nota">Tudo fica salvo <b>só neste navegador</b>. Nada é enviado para a internet.</p>
+<section class="ia-box"><svg class="cromo" viewBox="0 0 1200 520" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+<defs><linearGradient id="cr1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#7d838b"/><stop offset=".45" stop-color="#f5f7fa"/><stop offset=".7" stop-color="#3c4046"/><stop offset="1" stop-color="#d9dde2"/></linearGradient>
+<linearGradient id="cr2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9ecf0"/><stop offset=".4" stop-color="#55595f"/><stop offset=".6" stop-color="#ffffff"/><stop offset="1" stop-color="#2a2d31"/></linearGradient>
+<filter id="crb"><feGaussianBlur stdDeviation="18"/></filter></defs>
+<ellipse cx="930" cy="140" rx="260" ry="140" fill="#ffffff" opacity=".05" filter="url(#crb)"/>
+<path d="M760 -40 C 980 60, 1010 300, 860 560" fill="none" stroke="url(#cr1)" stroke-width="34" stroke-linecap="round" opacity=".95"/>
+<path d="M820 -60 C 1040 70, 1080 320, 930 580" fill="none" stroke="url(#cr2)" stroke-width="10" stroke-linecap="round" opacity=".7"/>
+<path d="M1240 120 C 1120 180, 1080 260, 1110 400 S 1220 520, 1260 540" fill="none" stroke="url(#cr1)" stroke-width="22" stroke-linecap="round" opacity=".85"/>
+<circle cx="1135" cy="70" r="3" fill="#fff" opacity=".8"/><circle cx="690" cy="40" r="2" fill="#fff" opacity=".5"/></svg>
+  <div class="eyebrow">✨ Criar com IA</div>
+  <h1>Diga o tema. A IA monta a apresentação.</h1>
+  <form id="form-ia-gerar">
+  <textarea id="ia-pedido" rows="3" placeholder="Ex.: DSS sobre fadiga ao volante para motoristas de carga perigosa, foco em pausas e sinais de sono.&#10;Ex.: Treinamento de 12 slides sobre uso correto de EPI para novos ajudantes."></textarea>
+  <div class="ia-opcoes">
+    <div class="seg"><label><input type="radio" name="ia-modo" value="dss" checked><span>DSS</span></label><label><input type="radio" name="ia-modo" value="livre"><span>Apresentação livre</span></label></div>
+    <span class="ia-dss">${F.sel('Semana', 'semN', semanaOpcoes, '', { cls: 'mini' })}${F.sel('Mês', 'mes', mesOpcoes, hoje.getMonth(), { cls: 'mini' })}${F.inp('Ano', 'ano', hoje.getFullYear(), { type: 'number', cls: 'mini' })}${F.sel('Tipo', 'tipo', tipoOpcoes, 'auto', { cls: 'mini' })}</span>
+    <span class="ia-livre" hidden>${F.sel('Visual', 'visual', visualOpcoes(), 'auto', { cls: 'mini' })}</span>
+    ${F.inp('Nº de slides', 'qtd', '', { type: 'number', ph: 'auto', cls: 'mini', attr: 'min="3" max="60"' })}
   </div>
-  <div class="hero-img">${D.caixaSlide(D.renderSlide(Object.assign({}, exemplos[0], { semana: { n: '1', mes: hoje.getMonth(), ano: hoje.getFullYear() } }), 0))}</div>
+  <div class="acoes"><button class="btn grande" type="submit">✨ Gerar com IA</button>
+  <span class="dica">Usando: <b>${esc((D.IA_PROVEDORES[D.iaConfig().provedor] || {}).nome || '')}</b> · <a href="#/ia">trocar</a><br>A IA escreve tudo; você revisa e coloca os números reais.</span></div>
+  </form>
 </section>
 
+<div class="secao-tit"><div class="bolinha">${D.icon('caminhao')}</div><h2>Ou monte você mesmo</h2><p>Sem IA: o site cria a estrutura e você escreve.</p></div>
+<div class="duas-col">
 <section class="painel" id="nova">
-  <h2>${base ? 'Refazer com outros parâmetros' : 'Nova DSS'}</h2>
-  ${base ? `<p class="sub">Baseada em “${esc(base.tema)}”. Será criada uma DSS nova; a original continua salva.</p>` : ''}
+  <h2>${base && !baseLivre ? 'Refazer DSS com outros parâmetros' : 'Nova DSS (manual)'}</h2>
+  ${base && !baseLivre ? `<p class="sub">Baseada em “${esc(base.tema)}”. Será criada uma DSS nova; a original continua salva.</p>` : '<p class="sub">O site monta a estrutura e você escreve os textos.</p>'}
   <form id="form-nova" class="grade">
     <div class="linha3">
       ${F.sel('Semana', 'semN', semanaOpcoes, v.semana.n)}
@@ -245,21 +382,62 @@ ${v ? `<button class="btn link pq" data-act="rm-img" data-b="${b}">Remover</butt
   </form>
 </section>
 
+<section class="painel" id="nova-livre">
+  <h2>${baseLivre ? 'Refazer apresentação' : 'Nova apresentação livre (manual)'}</h2>
+  <p class="sub">Qualquer assunto, qualquer visual, sem limite de slides.</p>
+  <form id="form-livre" class="grade">
+    ${F.inp('Título *', 'tema', vl.tema, { ph: 'Ex.: Resultados de SSMA do trimestre', attr: 'required maxlength="120"' })}
+    ${F.inp('Subtítulo', 'subtitulo', vl.subtitulo)}
+    <div class="linha3">${F.inp('Categoria', 'categoria', vl.categoria, { ph: 'Ex.: Treinamento' })}${F.inp('Autor / área', 'autor', vl.autor)}${F.inp('Data', 'data', vl.data, { ph: 'Ex.: Dezembro de 2026' })}</div>
+    ${F.sel('Estrutura inicial', 'estrutura', Object.fromEntries(Object.entries(D.MODELOS_LIVRE).map(([k, m]) => [k, m.nome + ' — ' + m.desc])), 'branco')}
+    <div class="f"><span>Visual</span><div class="visuais">${Object.keys(D.VISUAIS).map((k) => `<label class="vis"><input type="radio" name="vis" value="${k}" ${vl.visual === k ? 'checked' : ''}>${D.caixaSlide(D.renderSlide(amostra(k), 0))}<small>${esc(D.VISUAIS[k].nome)}</small></label>`).join('')}</div></div>
+    <div class="linha3 cores-pers" ${vl.visual === 'personalizado' ? '' : 'hidden'}><label class="f"><span>Cor principal</span><input type="color" data-b="corPrincipal" value="${esc(vl.corPrincipal || '#0F345A')}"></label><label class="f"><span>Cor de destaque</span><input type="color" data-b="corAcento" value="${esc(vl.corAcento || '#FF5800')}"></label></div>
+    <div class="acoes"><button class="btn" type="submit">Criar apresentação</button></div>
+  </form>
+</section>
+</div>
+
+<div class="secao-tit"><div class="bolinha">${D.icon('escudo')}</div><h2>Exemplos para inspiração</h2><p>Comece de um exemplo e troque o que quiser. Os números ficam em <span class="ph-ui">[PREENCHER]</span>.</p></div>
 <section class="painel">
-  <h2>Exemplos para inspiração</h2>
-  <p class="sub">Comece de um exemplo e troque o que quiser. Os números ficam em <span class="ph-ui">[PREENCHER]</span> para você completar com dados reais.</p>
   <div class="cards-ex">${exemplos.map((p, i) => `<div class="ex"><div class="ex-mini">${D.caixaSlide(D.renderSlide(p, 0))}${D.caixaSlide(D.renderSlide(p, 4))}</div>
     <div class="ex-info"><span class="tag">${esc(D.TIPOS[p.tipo])}</span><h3>${esc(p.tema)}</h3><p>${p.slides.length + 2} slides</p>
     <button class="btn sec pq" data-act="usar-exemplo" data-i="${i}">Usar este exemplo</button></div></div>`).join('')}</div>
 </section>
 
-${recentes.length ? `<section class="painel"><div class="painel-top"><h2>Seus últimos projetos</h2><a href="#/galeria">Ver todos →</a></div>
+${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relogio')}</div><h2>Seus últimos projetos</h2><p><a href="#/galeria">Ver todos →</a></p></div><section class="painel">
 <div class="galeria">${recentes.map((p) => cardProjeto(p)).join('')}</div></section>` : ''}
 
-<section class="painel anim-teaser"><h2>Animação de segurança</h2><p>Vídeo curto em estilo colagem de papel, com caminhão, estrada e placas desenhados em código. <b>Chega na etapa 3.</b></p></section>
+<section class="painel anim-teaser"><div class="painel-top"><div><h2>Animação de segurança</h2><p class="sub">Vídeo curto em estilo colagem de papel, com caminhão, estrada, placas e ícones desenhados pelo próprio site. Sem narração, com música opcional.</p></div><a class="btn" href="#/animacao">Criar animação</a></div></section>
 </div>`;
     ajustarEscalas(app);
+    if (baseLivre) $('#nova-livre').scrollIntoView();
 
+    /* ---- IA ---- */
+    const fi = $('#form-ia-gerar');
+    fi.addEventListener('change', (e) => {
+      if (e.target.name === 'ia-modo') { const l = e.target.value === 'livre'; $('.ia-livre', fi).hidden = !l; $('.ia-dss', fi).hidden = l; }
+    });
+    fi.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pedido = $('#ia-pedido').value.trim();
+      if (pedido.length < 4) { toast('Descreva o tema que você quer.', 'erro'); return; }
+      if (!D.iaPronta()) { erroIA({ semChave: true }); return; }
+      const g = (k) => $(`[data-b="${k}"]`, fi).value.trim();
+      const modo = $('input[name=ia-modo]:checked', fi).value;
+      const baseP = modo === 'livre'
+        ? { modo: 'livre', visual: g('visual'), qtd: g('qtd'), logo: padroes.logo, contato: Object.assign({}, padroes.contato, { setor: '' }) }
+        : { modo: 'dss', tipo: g('tipo'), qtd: g('qtd'), semana: { n: g('semN'), mes: g('mes'), ano: g('ano') }, logo: padroes.logo, contato: padroes.contato };
+      const oc = ocupado(modo === 'livre' ? 'A IA está montando a apresentação…' : 'A IA está escrevendo a DSS…');
+      try {
+        const p = await D.iaGerarApresentacao(pedido, baseP, oc.sinal);
+        await Store.gravar(p);
+        if (D.iaUltimaFonte === 'assistente' && p._foraDaBase) toast('Pronto! Esse tema não está na base do Assistente SSMA: montei com textos gerais. Ajuste os detalhes e complete os campos [PREENCHER].', 'aviso', 9000);
+        else toast('Pronto! Revise os textos e complete os campos [PREENCHER].', '', 6000);
+        location.hash = '#/editar/' + p.id;
+      } catch (err) { erroIA(err); } finally { oc.fim(); }
+    });
+
+    /* ---- DSS manual ---- */
     const form = $('#form-nova');
     form.addEventListener('change', (e) => {
       if (e.target.dataset.b === 'tipo') $('.cor-campo', form).hidden = !['saude', 'campanha'].includes(e.target.value);
@@ -282,6 +460,23 @@ ${recentes.length ? `<section class="painel"><div class="painel-top"><h2>Seus ú
       await Store.gravar(p);
       location.hash = '#/editar/' + p.id;
     });
+
+    /* ---- apresentação livre manual ---- */
+    const fl = $('#form-livre');
+    fl.addEventListener('change', (e) => { if (e.target.name === 'vis') $('.cores-pers', fl).hidden = e.target.value !== 'personalizado'; });
+    fl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const g = (k) => $(`[data-b="${k}"]`, fl).value.trim();
+      if (!g('tema')) { toast('Escreva o título.', 'erro'); return; }
+      const visual = $('input[name=vis]:checked', fl).value;
+      const p = D.novaApresentacao({
+        tema: g('tema'), subtitulo: g('subtitulo'), categoria: g('categoria'), autor: g('autor'), data: g('data'), estrutura: g('estrutura'),
+        visual, corPrincipal: visual === 'personalizado' ? g('corPrincipal') : '#0F345A', corAcento: visual === 'personalizado' ? g('corAcento') : '',
+        logo: (base && base.logo) || padroes.logo, contato: Object.assign({}, padroes.contato, { setor: '' }), fotoCapa: baseLivre ? base.fotoCapa : ''
+      });
+      await Store.gravar(p);
+      location.hash = '#/editar/' + p.id;
+    });
     app.onclick = async (e) => {
       const b = e.target.closest('[data-act="usar-exemplo"]');
       if (!b) return;
@@ -292,22 +487,24 @@ ${recentes.length ? `<section class="painel"><div class="painel-top"><h2>Seus ú
     };
   }
 
+  const rotuloTipo = (p) => (p.modo === 'livre' ? (p.categoria || 'Apresentação') : 'DSS · ' + (D.TIPOS[p.tipo] || ''));
+  const rotuloData = (p) => (p.modo === 'livre' ? [p.autor, p.data].filter(Boolean).join(' · ') : D.semanaTexto(p));
   function cardProjeto(p, extras) {
     return `<div class="gcard" data-id="${esc(p.id)}"><a href="#/previa/${esc(p.id)}" class="gmini">${D.caixaSlide(D.renderSlide(p, 0))}</a>
-<div class="ginfo"><span class="tag">${esc(D.TIPOS[p.tipo] || '')}</span><h3>${esc(p.tema || 'Sem tema')}</h3>
-<p>${esc(D.semanaTexto(p))}<br><small>Alterado em ${esc(dataBR(p.atualizadoEm))} · ${p.slides.length + 2} slides</small></p>
+<div class="ginfo"><span class="tag">${esc(rotuloTipo(p))}</span><h3>${esc(p.tema || 'Sem tema')}</h3>
+<p>${esc(rotuloData(p))}<br><small>Alterado em ${esc(dataBR(p.atualizadoEm))} · ${p.slides.length + 2} slides</small></p>
 <div class="gacoes"><a class="btn pq" href="#/editar/${esc(p.id)}">Editar</a><a class="btn sec pq" href="#/previa/${esc(p.id)}">Prévia</a>${extras || ''}</div></div></div>`;
   }
 
   /* ================= TELA: GALERIA (meus projetos) ================= */
   async function telaGaleria() {
-    const todos = (await Store.todos()).map(D.normalizarProjeto);
+    const todos = (await Store.todos()).filter((x) => x.kind !== 'anim').map(D.normalizarProjeto);
     app.innerHTML = `<div class="pagina"><section class="painel">
 <div class="painel-top"><h2>Meus projetos</h2><div class="acoes"><a class="btn" href="#/">+ Nova DSS</a>
 <label class="btn sec">Abrir projeto (.json)<input type="file" hidden accept=".json,application/json" data-importar="1"></label></div></div>
 <p class="sub">Projetos salvos neste navegador. Para guardar uma cópia ou levar para outro computador, use “Baixar .json”.</p>
 <div class="filtros"><input type="search" id="g-busca" placeholder="Buscar por tema, objetivo ou mensagem…">
-<select id="g-tipo"><option value="">Todos os tipos</option>${Object.entries(D.TIPOS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>
+<select id="g-tipo"><option value="">Todos os tipos</option><option value="dss">Todas as DSS</option><option value="livre">Apresentações livres</option>${Object.entries(D.TIPOS).map(([k, t]) => `<option value="${k}">DSS · ${t}</option>`).join('')}</select>
 <select id="g-ano"><option value="">Todos os períodos</option>${[...new Set(todos.map((p) => p.semana.ano && p.semana.mes !== '' ? `${p.semana.ano}-${p.semana.mes}` : '').filter(Boolean))].sort().reverse().map((k) => { const [a, m] = k.split('-'); return `<option value="${k}">${D.MESES[m]}/${a}</option>`; }).join('')}</select>
 <select id="g-ord"><option value="rec">Mais recentes</option><option value="ant">Mais antigos</option><option value="tema">Tema (A-Z)</option></select></div>
 <div id="g-lista" class="galeria"></div></section></div>`;
@@ -315,8 +512,9 @@ ${recentes.length ? `<section class="painel"><div class="painel-top"><h2>Seus ú
       const q = $('#g-busca').value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
       const t = $('#g-tipo').value, per = $('#g-ano').value, ord = $('#g-ord').value;
       let l = todos.filter((p) => {
-        const alvo = [p.tema, p.objetivo, p.mensagem].join(' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-        return (!q || alvo.includes(q)) && (!t || p.tipo === t) && (!per || `${p.semana.ano}-${p.semana.mes}` === per);
+        const alvo = [p.tema, p.objetivo, p.mensagem, p.subtitulo, p.categoria, p.autor].join(' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+        const okTipo = !t || (t === 'livre' ? p.modo === 'livre' : t === 'dss' ? p.modo !== 'livre' : p.modo !== 'livre' && p.tipo === t);
+        return (!q || alvo.includes(q)) && okTipo && (!per || `${p.semana.ano}-${p.semana.mes}` === per);
       });
       l.sort((a, b) => ord === 'tema' ? (a.tema || '').localeCompare(b.tema || '') : ord === 'ant' ? (a.atualizadoEm || '').localeCompare(b.atualizadoEm || '') : (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
       $('#g-lista').innerHTML = l.length ? l.map((p) => cardProjeto(p, '<button class="btn sec pq" data-act="dup">Duplicar</button><button class="btn sec pq" data-act="json">Baixar .json</button><button class="btn link pq perigo" data-act="apagar">Excluir</button>')).join('')
@@ -350,15 +548,14 @@ ${recentes.length ? `<section class="painel"><div class="painel-top"><h2>Seus ú
     const all = D.allSlides(p);
     const av = D.validar(p);
     app.innerHTML = `<div class="pagina larga"><section class="painel">
-<div class="painel-top"><div><span class="tag">${esc(D.TIPOS[p.tipo])}</span><h2>${esc(p.tema || 'Sem tema')}</h2>
-<p class="sub">${esc(D.semanaTexto(p))} · ${all.length} slides · código <code>${esc(p.id)}</code></p></div>
+<div class="painel-top"><div><span class="tag">${esc(rotuloTipo(p))}</span><h2>${esc(p.tema || 'Sem tema')}</h2>
+<p class="sub">${esc(rotuloData(p))}${rotuloData(p) ? ' · ' : ''}${all.length} slides · código <code>${esc(p.id)}</code></p></div>
 <div class="acoes">
 <a class="btn" href="#/editar/${esc(p.id)}">Editar</a>
 <a class="btn sec" href="#/apresentar/${esc(p.id)}">▶ Apresentar</a>
-<button class="btn sec" data-act="pdf">Baixar PDF</button>
-<button class="btn sec" data-act="json">Salvar projeto (.json)</button>
+${menuBaixar()}
 <button class="btn sec" data-act="link">Copiar link</button>
-<a class="btn sec" href="#/inicio/${esc(p.id)}">Refazer com outros parâmetros</a></div></div>
+<a class="btn sec" href="#/inicio/${esc(p.id)}">Refazer com outros parâmetros</a><button class="btn sec" data-act="criar-anim">🎬 Criar animação</button></div></div>
 ${blocoAvisos(av)}
 <div class="grade-previa">${all.map((_, i) => `<figure><div class="gp-n">${i + 1}</div>${D.caixaSlide(D.renderSlide(p, i))}</figure>`).join('')}</div>
 </section></div>`;
@@ -366,8 +563,10 @@ ${blocoAvisos(av)}
     app.onclick = (e) => {
       const b = e.target.closest('[data-act]');
       if (!b) return;
-      if (b.dataset.act === 'pdf') imprimirPDF(p);
-      if (b.dataset.act === 'json') exportarJSON(p);
+      if (b.dataset.act === 'pdf') { $$('details.menu').forEach((d) => d.removeAttribute('open')); imprimirPDF(p); }
+      if (b.dataset.act === 'json') { $$('details.menu').forEach((d) => d.removeAttribute('open')); exportarJSON(p); }
+      if (['pptx', 'roteiro', 'quiz'].includes(b.dataset.act)) exportar(b.dataset.act, p);
+      if (b.dataset.act === 'criar-anim') { const a = D.animacaoDaDSS(p); Store.gravar(a).then(() => { location.hash = '#/anim/' + a.id; }); return; }
       if (b.dataset.act === 'link') copiarLink(location.href.split('#')[0] + '#/previa/' + p.id);
       if (b.dataset.act === 'aviso' && b.dataset.s !== '') location.hash = '#/editar/' + p.id + '?s=' + b.dataset.s;
     };
@@ -408,16 +607,16 @@ ${blocoAvisos(av)}
   function desenharEditor() {
     const p = ed.p;
     app.innerHTML = `<div class="ed">
-<div class="ed-top"><div class="ed-tit"><span class="tag">${esc(D.TIPOS[p.tipo])}</span><b id="ed-tema">${esc(p.tema || 'Sem tema')}</b><span class="salvo" id="ed-salvo">Salvo ✓</span></div>
+<div class="ed-top"><div class="ed-tit"><span class="tag">${esc(rotuloTipo(p))}</span><b id="ed-tema">${esc(p.tema || 'Sem tema')}</b><span class="salvo" id="ed-salvo">Salvo ✓</span></div>
 <div class="acoes"><a class="btn sec pq" href="#/previa/${esc(p.id)}">Ver todos os slides</a><a class="btn sec pq" href="#/apresentar/${esc(p.id)}">▶ Apresentar</a>
-<button class="btn sec pq" data-act="pdf">Baixar PDF</button><button class="btn pq" data-act="json">Salvar projeto (.json)</button></div></div>
+${menuBaixar()}</div></div>
 <div class="ed-cols">
 <aside class="ed-esq">
-  <div class="abas"><button data-act="aba" data-v="dados" class="${ed.aba === 'dados' ? 'ativa' : ''}">Dados do DSS</button><button data-act="aba" data-v="slides" class="${ed.aba === 'slides' ? 'ativa' : ''}">Slides</button></div>
+  <div class="abas"><button data-act="aba" data-v="dados" class="${ed.aba === 'dados' ? 'ativa' : ''}">${p.modo === 'livre' ? 'Dados e visual' : 'Dados do DSS'}</button><button data-act="aba" data-v="slides" class="${ed.aba === 'slides' ? 'ativa' : ''}">Slides</button><button data-act="aba" data-v="quiz" class="${ed.aba === 'quiz' ? 'ativa' : ''}">Quiz</button></div>
   <div id="ed-painel"></div>
 </aside>
 <main class="ed-dir">
-  <div class="pv-nav"><button class="btn sec pq" data-act="ant">◀</button><span id="pv-pos"></span><button class="btn sec pq" data-act="prox">▶</button></div>
+  <div class="pv-nav"><button class="btn sec pq" data-act="ant">◀</button><span id="pv-pos"></span><button class="btn sec pq" data-act="prox">▶</button><button class="btn sec pq" data-act="ver-anim" title="Mostra como o slide entra no modo Apresentar">✨ Ver animação</button></div>
   <div id="pv-main" class="pv-main"></div>
   <div id="ed-avisos"></div>
   <div id="ed-thumbs" class="thumbs"></div>
@@ -432,11 +631,27 @@ ${blocoAvisos(av)}
   function desenharPainel() {
     const el = $('#ed-painel');
     if (!el) return;
-    el.innerHTML = ed.aba === 'dados' ? painelDados() : painelSlides();
+    el.innerHTML = ed.aba === 'dados' ? painelDados() : ed.aba === 'quiz' ? painelQuiz() : painelSlides();
   }
 
+  const botaoFalasIA = () => `<div class="ia-linha"><button class="btn sec pq" data-act="ia-falas">✨ Escrever as falas de todos os slides com IA</button></div>`;
   function painelDados() {
     const p = ed.p;
+    if (p.modo === 'livre') {
+      return `<div class="campos">
+${F.inp('Título', 'proj:tema', p.tema, { attr: 'maxlength="120"' })}
+${F.inp('Subtítulo', 'proj:subtitulo', p.subtitulo)}
+<div class="linha3">${F.inp('Categoria', 'proj:categoria', p.categoria, { ph: 'Ex.: Treinamento' })}${F.inp('Autor / área', 'proj:autor', p.autor)}${F.inp('Data', 'proj:data', p.data, { ph: 'Ex.: Dezembro de 2026' })}</div>
+${F.sel('Visual', 'proj:visual', Object.fromEntries(Object.entries(D.VISUAIS).map(([k, v]) => [k, v.nome])), p.visual, { rr: 1 })}
+${p.visual === 'personalizado' ? `<div class="f"><span>Cor principal</span><div class="cor-row"><input type="color" data-b="proj:corPrincipal" value="${esc(p.corPrincipal || '#0F345A')}"></div></div>` : ''}
+<div class="f"><span>Cor de destaque</span><div class="cor-row"><input type="color" data-b="proj:corAcento" value="${esc(D.visual(p).acento)}"><button class="btn link pq" data-act="cor-padrao">Usar a cor do visual</button></div></div>
+${F.sel('Fonte dos títulos', 'proj:fonteTit', D.FONTES, p.fonteTit, { rr: 1 })}
+${F.area('Objetivo (referência, opcional)', 'proj:objetivo', p.objetivo, { rows: 2 })}
+${F.area('Mensagem principal (referência, opcional)', 'proj:mensagem', p.mensagem, { rows: 2 })}
+${F.area('Siglas (para o roteiro)', 'proj:siglas', p.siglas, { rows: 3, ph: 'Uma por linha, assim:\nSIGLA = significado por extenso' })}
+${botaoFalasIA()}
+</div>`;
+    }
     return `<div class="campos">
 <div class="linha3">${F.sel('Semana', 'proj:semana.n', semanaOpcoes, p.semana.n, { rr: 1 })}${F.sel('Mês', 'proj:semana.mes', mesOpcoes, p.semana.mes, { rr: 1 })}${F.inp('Ano', 'proj:semana.ano', p.semana.ano, { type: 'number' })}</div>
 ${F.inp('Tema', 'proj:tema', p.tema, { attr: 'maxlength="90"' })}
@@ -446,6 +661,20 @@ ${F.area('Mensagem principal', 'proj:mensagem', p.mensagem, { rows: 2 })}
 <small class="dica">Objetivo e mensagem servem de referência. Para mudar o texto que aparece num slide, edite o slide na aba “Slides”.</small>
 ${['saude', 'campanha'].includes(p.tipo) ? `<div class="f"><span>Cor da campanha (troca o laranja)</span><div class="cor-row"><input type="color" data-b="proj:corAcento" value="${esc(p.corAcento || '#FF5800')}">
 <button class="btn link pq" data-act="cor-padrao">Voltar ao laranja</button></div></div>` : '<small class="dica">A cor de campanha pode ser trocada nos tipos Saúde e Campanha.</small>'}
+${F.area('Siglas da empresa (para o roteiro)', 'proj:siglas', p.siglas, { rows: 4, ph: 'Uma por linha, assim:\nSIGLA = significado por extenso' })}
+<small class="dica">No roteiro, números e siglas são escritos por extenso. O site já conhece siglas comuns (EPI, MOPP, FISPQ, NR, CNH, ANTT, PAE, CIPA…). Cadastre aqui as siglas próprias da empresa.</small>
+${botaoFalasIA()}
+</div>`;
+  }
+
+  function painelQuiz() {
+    const q = ed.p.quiz;
+    return `<div class="campos"><h3>Quiz (3 perguntas)</h3>
+<small class="dica">Vai para o Word com espaço para nome, filial e data, e o gabarito numa página separada. Marque a bolinha da alternativa correta.</small>
+<div class="acoes"><button class="btn pq" data-act="ia-quiz">✨ Gerar quiz com IA</button><button class="btn sec pq" data-act="sugerir-quiz">Sugerir sem IA</button></div>
+<small class="dica">A sugestão usa a mensagem principal, o passo a passo e os cards. Revise antes de usar.</small>
+${q.map((x, n) => `<div class="bloco"><b class="c-navy">Pergunta ${n + 1}</b>${F.area('Enunciado', `proj:quiz.${n}.pergunta`, x.pergunta, { rows: 2 })}
+${x.alternativas.map((a, k) => `<div class="alt"><input type="radio" name="q${n}" data-b="proj:quiz.${n}.correta" value="${k}" ${+x.correta === k ? 'checked' : ''} title="Marcar como correta"><span>${'abcd'[k]})</span><input data-b="proj:quiz.${n}.alternativas.${k}" value="${esc(a)}" placeholder="Alternativa ${'abcd'[k]}"></div>`).join('')}</div>`).join('')}
 </div>`;
   }
 
@@ -454,43 +683,68 @@ ${['saude', 'campanha'].includes(p.tipo) ? `<div class="f"><span>Cor da campanha
     const all = D.allSlides(p);
     const lista = all.map((s, i) => {
       const fixo = i === 0 || i === all.length - 1;
-      const nome = i === 0 ? 'Capa' : fixo ? 'Encerramento' : D.FORMATOS[s.formato];
+      const nome = i === 0 ? 'Capa' : fixo ? 'Encerramento' : (D.formatosDo(p)[s.formato] || D.FORMATOS[s.formato]);
       const tit = i === 0 ? p.tema : fixo ? 'Obrigado(a)' : (s.titulo || s.frase || '');
       return `<div class="sl-item${i === ed.sel ? ' sel' : ''}" data-act="sel" data-i="${i}"><span class="sl-n">${i + 1}</span><span class="sl-txt"><small>${esc(nome)}</small><b>${esc(tit || '—')}</b></span>
 ${fixo ? '' : `<span class="sl-acts"><button title="Subir" data-act="subir" data-i="${i}">↑</button><button title="Descer" data-act="descer" data-i="${i}">↓</button><button title="Duplicar" data-act="dup" data-i="${i}">⧉</button><button title="Excluir" data-act="del" data-i="${i}">✕</button></span>`}</div>`;
     }).join('');
     const ultimo = p.slides[p.slides.length - 1];
-    const sugerido = Object.keys(D.FORMATOS).find((f) => !ultimo || f !== ultimo.formato);
+    const fmts = D.formatosDo(p);
+    const sugerido = Object.keys(fmts).find((f) => !ultimo || f !== ultimo.formato);
+    const cheio = totalSlides() >= limiteSlides();
     return `<div class="sl-lista" id="sl-lista">${lista}</div>
-<div class="sl-add"><select id="add-formato">${Object.entries(D.FORMATOS).map(([k, t]) => `<option value="${k}"${k === sugerido ? ' selected' : ''}>${t}</option>`).join('')}</select>
-<button class="btn pq" data-act="add-slide" ${totalSlides() >= D.LIMITES.slides ? 'disabled title="Máximo de 15 slides"' : ''}>+ Adicionar slide</button></div>
-${totalSlides() >= D.LIMITES.slides ? '<small class="dica c-aviso">Limite de 15 slides atingido.</small>' : ''}
+<div class="sl-add"><select id="add-formato">${Object.entries(fmts).map(([k, t]) => `<option value="${k}"${k === sugerido ? ' selected' : ''}>${t}</option>`).join('')}</select>
+<button class="btn pq" data-act="add-slide" ${cheio ? 'disabled title="Máximo de 15 slides"' : ''}>+ Adicionar slide</button></div>
+${cheio ? '<small class="dica c-aviso">Limite de 15 slides atingido.</small>' : ''}
 <div class="campos" id="sl-campos">${camposSlide()}</div>`;
   }
 
+  const limiteSlides = () => (ed.p.modo === 'livre' ? Infinity : D.LIMITES.slides);
   function contador() {
     if (ed.sel === 0 || ed.sel === totalSlides() - 1) return '';
     const w = D.palavrasDoSlide(slideAtual());
+    if (ed.p.modo === 'livre') return `<div class="contador" id="contador">${w} palavras</div>`;
     return `<div class="contador ${w > D.LIMITES.palavras ? 'c-aviso' : ''}" id="contador">${w} / ~${D.LIMITES.palavras} palavras</div>`;
+  }
+
+  function camposFala(bFala, bSem, valor, sem) {
+    const sug = D.sugestaoFala(ed.p, ed.sel);
+    return `<div class="fala-box"><div class="campos-top"><h3>Fala do apresentador</h3><span class="contador" id="fala-seg">${rotuloSeg()}</span></div>
+<label class="chk"><input type="checkbox" data-b="${bSem}" data-rr="1" ${sem ? 'checked' : ''}> Sem narração (só música de fundo)</label>
+${sem ? '' : `<textarea class="fala" data-b="${bFala}" rows="4" placeholder="${esc('Sugestão automática: ' + sug)}">${esc(valor || '')}</textarea>
+<div class="acoes"><button class="btn sec pq" data-act="usar-sugestao" data-b="${bFala}">Copiar a sugestão para editar</button></div>
+<small class="dica">Vazio = o roteiro usa a sugestão automática. No roteiro, números e siglas saem por extenso (ex.: “3 EPIs” → “três equipamentos de proteção individual”).</small>`}</div>`;
+  }
+  function rotuloSeg() {
+    const f = D.falaDoSlide(ed.p, ed.sel);
+    return f == null ? 'sem narração' : `~${D.duracaoFala(D.paraFala(f, ed.p).texto)} s`;
   }
 
   function camposSlide() {
     const p = ed.p;
+    if (ed.sel === 0 && p.modo === 'livre') {
+      return `<h3>Capa</h3>${F.inp('Título', 'proj:tema', p.tema, { attr: 'maxlength="120"' })}${F.inp('Subtítulo', 'proj:subtitulo', p.subtitulo)}
+<div class="linha3">${F.inp('Categoria', 'proj:categoria', p.categoria)}${F.inp('Autor / área', 'proj:autor', p.autor)}${F.inp('Data', 'proj:data', p.data)}</div>
+${F.up('Foto da capa', 'proj:fotoCapa', p.fotoCapa, { kind: 'foto', dica: 'Sem foto, a capa usa uma arte com as cores do visual.' })}
+${F.up('Logo (vai para o rodapé)', 'proj:logo', p.logo, { kind: 'logo', accept: 'image/png,image/jpeg,image/svg+xml,image/webp' })}
+${camposFala('proj:capaFala', 'proj:capaSemFala', p.capaFala, p.capaSemFala)}`;
+    }
     if (ed.sel === 0) {
       return `<h3>Capa</h3>${F.inp('Tema (aparece na capa)', 'proj:tema', p.tema, { attr: 'maxlength="90"' })}
 ${F.up('Foto da capa', 'proj:fotoCapa', p.fotoCapa, { kind: 'foto', dica: 'Sem foto, a capa usa uma ilustração de estrada.' })}
 ${F.up('Logo da empresa (vai para o rodapé de todos os slides)', 'proj:logo', p.logo, { kind: 'logo', accept: 'image/png,image/jpeg,image/svg+xml,image/webp', dica: 'Prefira PNG com fundo transparente. Fica lembrado para as próximas DSS.' })}
-<small class="dica">Semana, mês e ano ficam na aba “Dados do DSS”.</small>`;
+<small class="dica">Semana, mês e ano ficam na aba “Dados do DSS”.</small>${camposFala('proj:capaFala', 'proj:capaSemFala', p.capaFala, p.capaSemFala)}`;
     }
     if (ed.sel === totalSlides() - 1) {
-      return `<h3>Encerramento</h3>${F.inp('Setor', 'proj:contato.setor', p.contato.setor)}
+      return `<h3>Encerramento</h3>${F.inp(p.modo === 'livre' ? 'Nome ou área (opcional)' : 'Setor', 'proj:contato.setor', p.contato.setor)}
 ${F.inp('Telefone', 'proj:contato.telefone', p.contato.telefone, { ph: '(00) 0000-0000' })}
 ${F.inp('E-mail', 'proj:contato.email', p.contato.email, { ph: 'ssma@empresa.com.br' })}
-<small class="dica">Esses contatos ficam lembrados para as próximas DSS.</small>`;
+<small class="dica">Esses contatos ficam lembrados para as próximas DSS.</small>${camposFala('proj:fimFala', 'proj:fimSemFala', p.fimFala, p.fimSemFala)}`;
     }
     const s = slideAtual();
     let h = `<div class="campos-top"><h3>Slide ${ed.sel + 1}</h3>${contador()}</div>
-${F.sel('Formato do slide', 'slide:formato', D.FORMATOS, s.formato, { rr: 1 })}
+<div class="ia-refazer"><input id="ia-instr" placeholder="Opcional: o que mudar? Ex.: mais curto, em passo a passo…"><button class="btn pq" data-act="ia-refazer">✨ Refazer com IA</button></div>
+${F.sel('Formato do slide', 'slide:formato', D.formatosDo(p), s.formato, { rr: 1 })}
 ${F.inp('Sobretítulo (opcional — se vazio, usa o tema)', 'slide:sobretitulo', s.sobretitulo, { attr: 'maxlength="60"' })}`;
     const tit = (rot) => F.inp(rot || 'Título', 'slide:titulo', s.titulo, { attr: 'maxlength="80"' });
     switch (s.formato) {
@@ -531,12 +785,41 @@ ${s.tipos.map((t, r) => `<div class="vt-row"><span><input data-b="slide:tipos.${
 <span>${s.tipos.length > 1 ? `<button class="mini-x" data-act="del-tipo" data-j="${r}" title="Remover tipo">✕</button>` : ''}</span></div>`).join('')}</div>
 <div class="acoes">${s.tipos.length < D.LIMITES.tipos ? '<button class="btn sec pq" data-act="add-tipo">+ Tipo</button>' : ''}${s.filiais.length < D.LIMITES.filiais ? '<button class="btn sec pq" data-act="add-filial">+ Filial</button>' : ''}</div>`;
         break;
+      case 'secao':
+        h += tit('Título da seção') + F.area('Subtítulo (opcional)', 'slide:frase', s.frase, { rows: 2 }) + F.inp('Número (opcional — se vazio, numera sozinho)', 'slide:numero', s.numero, { attr: 'maxlength="6"' });
+        break;
+      case 'texto_imagem':
+        h += tit() + F.area('Texto', 'slide:frase', s.frase, { rows: 5 }) + F.up('Imagem', 'slide:foto', s.foto, { kind: 'foto' }) +
+          F.sel('Posição da imagem', 'slide:lado', { direita: 'À direita', esquerda: 'À esquerda' }, s.lado);
+        break;
+      case 'imagem':
+        h += F.up('Imagem', 'slide:foto', s.foto, { kind: 'foto' }) + F.sel('Ajuste', 'slide:lado', { direita: 'Preencher o slide (corta as bordas)', contem: 'Mostrar inteira' }, s.lado) +
+          tit('Título (opcional)') + F.area('Legenda (opcional)', 'slide:frase', s.frase, { rows: 2 });
+        break;
+      case 'lista':
+        h += tit() + F.area('Itens (um por linha)', 'slide:frase', s.frase, { rows: 7 });
+        break;
+      case 'duas_colunas':
+        h += tit() + s.blocos.map((b, j) => `<div class="bloco"><b>Coluna ${j ? 'B' : 'A'}</b>${F.inp('Título da coluna', `slide:blocos.${j}.titulo`, b.titulo)}${F.area('Itens (um por linha)', `slide:blocos.${j}.texto`, b.texto, { rows: 4 })}</div>`).join('');
+        break;
+      case 'linha_tempo':
+        h += tit() + `<div class="blocos">${s.blocos.map((b, j) => `<div class="bloco"><div class="bloco-top"><b>Etapa ${j + 1}</b>${s.blocos.length > 2 ? `<button class="btn link pq perigo" data-act="del-bloco" data-j="${j}">remover</button>` : ''}</div>
+${F.inp('Marco (data, fase ou etapa)', `slide:blocos.${j}.titulo`, b.titulo)}${F.area('Descrição', `slide:blocos.${j}.texto`, b.texto, { rows: 2 })}</div>`).join('')}</div>
+${s.blocos.length < 6 ? '<button class="btn sec pq" data-act="add-bloco">+ Etapa</button>' : ''}`;
+        break;
+      case 'tabela': {
+        const t = s.tabela;
+        h += tit() + `<div class="tb-ed" style="--cols:${t.cab.length}"><div class="tb-row cab">${t.cab.map((c, k) => `<span><input data-b="slide:tabela.cab.${k}" value="${esc(c)}" placeholder="Coluna ${k + 1}">${t.cab.length > 1 ? `<button class="mini-x" data-act="del-col" data-j="${k}" title="Remover coluna">✕</button>` : ''}</span>`).join('')}<span></span></div>
+${t.linhas.map((l, r) => `<div class="tb-row">${l.map((c, k) => `<span><input data-b="slide:tabela.linhas.${r}.${k}" value="${esc(c)}"></span>`).join('')}<span>${t.linhas.length > 1 ? `<button class="mini-x" data-act="del-lin" data-j="${r}" title="Remover linha">✕</button>` : ''}</span></div>`).join('')}</div>
+<div class="acoes">${t.cab.length < 6 ? '<button class="btn sec pq" data-act="add-col">+ Coluna</button>' : ''}${t.linhas.length < 12 ? '<button class="btn sec pq" data-act="add-lin">+ Linha</button>' : ''}</div>`;
+        break;
+      }
       case 'naoanunciadas':
         h += tit() + `<div class="linha3">${F.inp('Realizadas', 'slide:na.realizadas', s.na.realizadas, { ph: 'nº', attr: 'inputmode="numeric"' })}${F.inp('Sem desvio', 'slide:na.conformes', s.na.conformes, { ph: 'nº', attr: 'inputmode="numeric"' })}${F.inp('Com desvio', 'slide:na.desvio', s.na.desvio, { ph: 'nº', attr: 'inputmode="numeric"' })}</div>
 ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slide:na.desvios.${j}`, d)).join('')}`;
         break;
     }
-    return h;
+    return h + camposFala('slide:fala', 'slide:semFala', s.fala, s.semFala);
   }
 
   function desenharPrevia() {
@@ -571,6 +854,8 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
     if (c) c.outerHTML = contador();
     const t = $('#ed-tema');
     if (t) t.textContent = ed.p.tema || 'Sem tema';
+    const fs = $('#fala-seg');
+    if (fs) fs.textContent = rotuloSeg();
   }
 
   function mudou(tudo) {
@@ -617,7 +902,8 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
       const b = e.target.dataset.b;
       if (!b || e.target.type === 'file') return;
       const [o, k, esc0] = alvo(b);
-      o[k] = e.target.value;
+      o[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'radio' ? +e.target.value : e.target.value;
+      if (b.startsWith('proj:quiz') || b === 'proj:siglas') { ed.sujo = true; clearTimeout(ed.timerSalvar); ed.timerSalvar = setTimeout(salvarAgora, 600); return; }
       if (b === 'slide:formato') { Object.assign(slideAtual(), D.normalizar(slideAtual())); }
       if (b.startsWith('proj:contato') || b === 'proj:logo') salvarPadroes(ed.p);
       if (e.target.dataset.rr) { redesenharTudo(); return; }
@@ -649,7 +935,7 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
         case 'subir': if (i > 1) { const a = p.slides; [a[i - 2], a[i - 1]] = [a[i - 1], a[i - 2]]; ed.sel = i - 1; redesenharTudo(); } return;
         case 'descer': if (i < p.slides.length) { const a = p.slides; [a[i - 1], a[i]] = [a[i], a[i - 1]]; ed.sel = i + 1; redesenharTudo(); } return;
         case 'dup': {
-          if (totalSlides() >= D.LIMITES.slides) { toast('Limite de 15 slides.', 'erro'); return; }
+          if (totalSlides() >= limiteSlides()) { toast('Limite de 15 slides.', 'erro'); return; }
           const c = JSON.parse(JSON.stringify(p.slides[i - 1])); c.id = D.uid('s');
           p.slides.splice(i, 0, c); ed.sel = i + 1; redesenharTudo();
           toast('Slide duplicado. Lembre de trocar o formato de um deles.'); return;
@@ -658,13 +944,13 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
           if (!confirm(`Excluir o slide ${i + 1}?`)) return;
           p.slides.splice(i - 1, 1); ed.sel = Math.min(i, totalSlides() - 1); redesenharTudo(); return;
         case 'add-slide': {
-          if (totalSlides() >= D.LIMITES.slides) { toast('Limite de 15 slides.', 'erro'); return; }
+          if (totalSlides() >= limiteSlides()) { toast('Limite de 15 slides.', 'erro'); return; }
           const f = $('#add-formato').value;
           const pos = ed.sel >= 1 && ed.sel <= p.slides.length ? ed.sel : p.slides.length;
           p.slides.splice(pos, 0, D.novoSlide(f));
           ed.sel = pos + 1; redesenharTudo(); return;
         }
-        case 'add-bloco': if (s.blocos.length < D.LIMITES.blocos) { s.blocos.push({ icone: '', titulo: '', texto: '' }); redesenharTudo(); } return;
+        case 'add-bloco': if (s.blocos.length < (s.formato === 'linha_tempo' ? 6 : D.LIMITES.blocos)) { s.blocos.push({ icone: '', titulo: '', texto: '' }); redesenharTudo(); } return;
         case 'del-bloco': s.blocos.splice(j, 1); redesenharTudo(); return;
         case 'add-item': if (s.itens.length < D.LIMITES.itensGrafico) { s.itens.push({ rotulo: '', valor: '' }); redesenharTudo(); } return;
         case 'del-item': s.itens.splice(j, 1); redesenharTudo(); return;
@@ -674,8 +960,50 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
         case 'del-filial': s.filiais.splice(j, 1); redesenharTudo(); return;
         case 'rm-img': { const [o, k] = alvo(b.dataset.b); o[k] = ''; if (b.dataset.b === 'proj:logo') salvarPadroes(p); redesenharTudo(); return; }
         case 'cor-padrao': p.corAcento = ''; redesenharTudo(); return;
-        case 'pdf': await salvarAgora(); imprimirPDF(p); return;
-        case 'json': await salvarAgora(); exportarJSON(p); return;
+        case 'ia-imagem': {
+          const alvoB = b.dataset.b;
+          const ctxS = alvoB.startsWith('slide:') ? s : { titulo: p.tema, frase: p.subtitulo || p.objetivo };
+          await gerarImagemIA({ p, s: ctxS }, async (url) => { const [o, k] = alvo(alvoB); o[k] = url; redesenharTudo(); });
+          return;
+        }
+        case 'add-col': s.tabela.cab.push(''); s.tabela.linhas.forEach((l) => l.push('')); redesenharTudo(); return;
+        case 'del-col': s.tabela.cab.splice(j, 1); s.tabela.linhas.forEach((l) => l.splice(j, 1)); redesenharTudo(); return;
+        case 'add-lin': s.tabela.linhas.push(s.tabela.cab.map(() => '')); redesenharTudo(); return;
+        case 'del-lin': s.tabela.linhas.splice(j, 1); redesenharTudo(); return;
+        case 'ia-refazer': {
+          const instr = ($('#ia-instr') || {}).value || '';
+          const oc = ocupado('A IA está refazendo o slide…');
+          try { const idx = ed.sel - 1; p.slides[idx] = await D.iaRefazerSlide(p, idx, instr, oc.sinal); p.geradoPorIA = true; redesenharTudo(); toast('Slide refeito. Revise o texto.'); }
+          catch (err) { erroIA(err); } finally { oc.fim(); }
+          return;
+        }
+        case 'ia-quiz': {
+          if (p.quiz.some((q) => q.pergunta) && !confirm('Substituir as perguntas atuais pelas da IA?')) return;
+          const oc = ocupado('A IA está criando o quiz…');
+          try { p.quiz = await D.iaGerarQuiz(p, oc.sinal); desenharPainel(); mudou(false); toast('Quiz criado. Revise as perguntas e o gabarito.'); }
+          catch (err) { erroIA(err); } finally { oc.fim(); }
+          return;
+        }
+        case 'ia-falas': {
+          const temFala = p.capaFala || p.fimFala || p.slides.some((x) => x.fala);
+          if (temFala && !confirm('Substituir as falas já escritas pelas da IA?')) return;
+          const oc = ocupado('A IA está escrevendo as falas…');
+          try {
+            const r = await D.iaGerarFalas(p, oc.sinal);
+            if (r.capa) p.capaFala = r.capa; if (r.fim) p.fimFala = r.fim;
+            p.slides.forEach((x, k) => { if (r.falas[k]) x.fala = r.falas[k]; });
+            desenharPainel(); mudou(false); toast('Falas escritas. Elas vão para o roteiro e para as anotações do PowerPoint.', '', 5000);
+          } catch (err) { erroIA(err); } finally { oc.fim(); }
+          return;
+        }
+        case 'ver-anim': animar($('#pv-main')); return;
+        case 'pdf': $$('details.menu').forEach((d) => d.removeAttribute('open')); await salvarAgora(); imprimirPDF(p); return;
+        case 'pptx': case 'roteiro': case 'quiz': await salvarAgora(); exportar(act, p); return;
+        case 'usar-sugestao': { const [o, k] = alvo(b.dataset.b); o[k] = D.sugestaoFala(p, ed.sel); desenharPainel(); mudou(false); return; }
+        case 'sugerir-quiz':
+          if (p.quiz.some((q) => q.pergunta || q.alternativas.some(Boolean)) && !confirm('Substituir as perguntas atuais pelas sugeridas?')) return;
+          p.quiz = D.sugerirQuiz(p); desenharPainel(); mudou(false); return;
+        case 'json': $$('details.menu').forEach((d) => d.removeAttribute('open')); await salvarAgora(); exportarJSON(p); return;
       }
     });
   }
@@ -717,6 +1045,14 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
 
   /* ================= TELA: APRESENTAR ================= */
   const ap = { p: null, i: 0 };
+  const animLigada = () => { try { return localStorage.getItem('dss-anim') !== 'off'; } catch (e) { return true; } };
+  function animar(el) {
+    const sl = el && el.querySelector('.slide');
+    if (!sl) return;
+    sl.classList.remove('anim');
+    void sl.offsetWidth; // reinicia a animação
+    sl.classList.add('anim');
+  }
   async function telaApresentar(idq) {
     const [id, q] = String(idq || '').split('?');
     const p = await projetoOuErro(id);
@@ -725,8 +1061,8 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
     const m = /s=(\d+)/.exec(q || '');
     ap.i = m ? +m[1] : 0;
     app.innerHTML = `<div class="apres"><div class="apres-palco" id="ap-palco"></div>
-<div class="apres-ctrl"><button data-ap="ant">◀</button><span id="ap-pos"></span><button data-ap="prox">▶</button><button data-ap="tela">Tela cheia</button><a href="#/previa/${esc(p.id)}">Sair</a></div>
-<div class="apres-dica">Use as setas do teclado ou clique no slide. F = tela cheia.</div></div>`;
+<div class="apres-ctrl"><button data-ap="ant">◀</button><span id="ap-pos"></span><button data-ap="prox">▶</button><button data-ap="tela">Tela cheia</button><button data-ap="anim" id="ap-anim">${animLigada() ? 'Animação: ligada' : 'Animação: desligada'}</button><a href="#/previa/${esc(p.id)}">Sair</a></div>
+<div class="apres-dica">Setas do teclado ou clique no slide · F = tela cheia · R = repetir animação</div></div>`;
     desenharAp();
     app.onclick = (e) => {
       const b = e.target.closest('[data-ap]');
@@ -738,14 +1074,19 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
   function desenharAp() {
     const el = $('#ap-palco');
     if (!el) return;
-    el.innerHTML = D.caixaSlide(D.renderSlide(ap.p, ap.i));
+    el.innerHTML = D.caixaSlide(D.renderSlide(ap.p, ap.i), animLigada() ? 'trans' : '');
     $('#ap-pos').textContent = `${ap.i + 1} / ${totalAp()}`;
     ajustarEscalas(el);
+    if (animLigada()) animar(el);
   }
   const totalAp = () => ap.p.slides.length + 2;
   function navAp(a) {
     if (a === 'ant') ap.i = Math.max(0, ap.i - 1);
     if (a === 'prox') ap.i = Math.min(totalAp() - 1, ap.i + 1);
+    if (a === 'anim') {
+      try { localStorage.setItem('dss-anim', animLigada() ? 'off' : 'on'); } catch (e) { /* ok */ }
+      $('#ap-anim').textContent = animLigada() ? 'Animação: ligada' : 'Animação: desligada';
+    }
     if (a === 'tela') {
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
@@ -760,16 +1101,317 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
     if (e.key === 'Home') { ap.i = 0; desenharAp(); }
     if (e.key === 'End') { ap.i = totalAp() - 1; desenharAp(); }
     if (e.key === 'f' || e.key === 'F') navAp('tela');
+    if (e.key === 'r' || e.key === 'R') animar($('#ap-palco'));
   });
 
-  /* ================= TELA: ANIMAÇÃO (etapa 3) ================= */
-  function telaAnimacao() {
-    app.innerHTML = `<div class="pagina"><section class="painel anim-teaser"><h2>Animação de segurança</h2>
-<p>Este módulo chega na <b>etapa 3</b>: cenas em estilo colagem de papel, laranja e azul-marinho, com caminhão, estrada, placas e ícones desenhados em código, prévia com play e pausa, música opcional e exportação de vídeo.</p>
-<div class="anim-prev">${D.caixaSlide(`<div class="slide" style="--acento:#FF5800">${D.arteEstrada('#FF5800')}</div>`)}</div>
-<a class="btn" href="#/">Voltar ao início</a></section></div>`;
-    ajustarEscalas(app);
+  /* ================= TELA: ANIMAÇÕES (lista e criação) ================= */
+  const mmss = (t) => { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+  async function telaAnimacao() {
+    const todos = await Store.todos();
+    const anims = todos.filter((x) => x.kind === 'anim').map(D.normalizarAnim).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
+    const dss = todos.filter((x) => x.kind !== 'anim').map(D.normalizarProjeto).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
+    const exemplo = D.novaAnimacao('Direção defensiva na chuva', 'Na chuva, quem chega primeiro é quem chega.', '');
+    await D.prepararAnim(exemplo);
+    app.innerHTML = `<div class="pagina">
+<section class="hero"><div class="hero-txt"><div class="eyebrow">Animação de segurança</div><h1>Vídeo curto, no estilo colagem de papel</h1>
+<p>Você escreve o tema e as cenas. O site monta a animação em laranja e azul-marinho, com caminhão, estrada, placas e ícones desenhados em código, e grava o vídeo no próprio navegador. Sem narração; a música é opcional e enviada por você.</p>
+<p class="nota">Funciona sem internet. Para gravar o vídeo, use o Chrome ou o Edge.</p></div>
+<div class="hero-img"><img class="anim-mini" src="${D.miniaturaAnim(exemplo, 2.2)}" alt=""></div></section>
+<section class="ia-box"><svg class="cromo" viewBox="0 0 1200 520" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+<defs><linearGradient id="cr1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#7d838b"/><stop offset=".45" stop-color="#f5f7fa"/><stop offset=".7" stop-color="#3c4046"/><stop offset="1" stop-color="#d9dde2"/></linearGradient>
+<linearGradient id="cr2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9ecf0"/><stop offset=".4" stop-color="#55595f"/><stop offset=".6" stop-color="#ffffff"/><stop offset="1" stop-color="#2a2d31"/></linearGradient>
+<filter id="crb"><feGaussianBlur stdDeviation="18"/></filter></defs>
+<ellipse cx="930" cy="140" rx="260" ry="140" fill="#ffffff" opacity=".05" filter="url(#crb)"/>
+<path d="M760 -40 C 980 60, 1010 300, 860 560" fill="none" stroke="url(#cr1)" stroke-width="34" stroke-linecap="round" opacity=".95"/>
+<path d="M820 -60 C 1040 70, 1080 320, 930 580" fill="none" stroke="url(#cr2)" stroke-width="10" stroke-linecap="round" opacity=".7"/>
+<path d="M1240 120 C 1120 180, 1080 260, 1110 400 S 1220 520, 1260 540" fill="none" stroke="url(#cr1)" stroke-width="22" stroke-linecap="round" opacity=".85"/>
+<circle cx="1135" cy="70" r="3" fill="#fff" opacity=".8"/><circle cx="690" cy="40" r="2" fill="#fff" opacity=".5"/></svg><div class="eyebrow">✨ Criar com IA</div><h1>Descreva a animação. A IA monta as cenas.</h1>
+<form id="form-anim-ia"><textarea id="anim-pedido" rows="2" placeholder="Ex.: animação de 30 segundos sobre checklist antes de sair com o caminhão-tanque"></textarea>
+<div class="acoes" style="margin-top:12px"><button class="btn grande" type="submit">✨ Gerar cenas com IA</button>${D.iaPronta() ? '' : '<span class="dica">Primeiro, <a href="#/ia">configure a IA</a>.</span>'}</div></form></section>
+<section class="painel"><h2>Nova animação (manual)</h2>
+<form id="form-anim" class="grade" style="max-width:760px">
+${F.inp('Tema *', 'tema', '', { ph: 'Ex.: Uso do cinto de segurança', attr: 'required maxlength="90"' })}
+${F.area('Mensagem principal', 'mensagem', '', { ph: 'A frase que aparece na cena de impacto.' })}
+<div class="acoes"><button class="btn" type="submit">Criar animação</button>
+<label class="btn sec">Abrir animação (.json)<input type="file" hidden accept=".json,application/json" data-importar="1"></label></div></form>
+${dss.length ? `<div class="de-dss"><h3>Ou crie a partir de uma DSS já montada</h3><div class="acoes"><select id="anim-dss">${dss.map((p) => `<option value="${esc(p.id)}">${esc(p.tema || 'Sem tema')} · ${esc(D.semanaTexto(p))}</option>`).join('')}</select>
+<button class="btn sec" data-act="de-dss">Criar a partir desta DSS</button></div><small class="dica">As cenas são montadas a partir dos slides (capa, frase, passo a passo, cards, números). Depois é só ajustar.</small></div>` : ''}
+</section>
+<section class="painel"><h2>Minhas animações</h2>
+${anims.length ? `<div class="galeria">${anims.map((a) => `<div class="gcard" data-id="${esc(a.id)}"><a href="#/anim/${esc(a.id)}" class="gmini"><img class="anim-mini" src="${D.miniaturaAnim(a)}" alt=""></a>
+<div class="ginfo"><span class="tag">Animação</span><h3>${esc(a.tema || 'Sem tema')}</h3><p>${a.cenas.length} cenas · ${mmss(D.duracaoAnim(a))}<br><small>Alterada em ${esc(dataBR(a.atualizadoEm))}</small></p>
+<div class="gacoes"><a class="btn pq" href="#/anim/${esc(a.id)}">Abrir</a><button class="btn sec pq" data-act="dup">Duplicar</button><button class="btn sec pq" data-act="json">Baixar .json</button><button class="btn link pq perigo" data-act="apagar">Excluir</button></div></div></div>`).join('')}</div>` : '<div class="vazio">Nenhuma animação ainda.</div>'}
+</section></div>`;
+    $('#form-anim-ia').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pedido = $('#anim-pedido').value.trim();
+      if (pedido.length < 4) { toast('Descreva a animação.', 'erro'); return; }
+      if (!D.iaPronta()) { erroIA({ semChave: true }); return; }
+      const oc = ocupado('A IA está criando as cenas…');
+      try {
+        const r = await D.iaGerarCenas(pedido, oc.sinal);
+        const a = D.normalizarAnim({ tema: r.tema, cenas: r.cenas, logo: padroes.logo });
+        await Store.gravar(a);
+        location.hash = '#/anim/' + a.id;
+      } catch (err) { erroIA(err); } finally { oc.fim(); }
+    });
+    $('#form-anim').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const tema = $('#form-anim [data-b=tema]').value.trim();
+      if (!tema) { toast('Escreva o tema.', 'erro'); return; }
+      const a = D.novaAnimacao(tema, $('#form-anim [data-b=mensagem]').value.trim(), padroes.logo);
+      await Store.gravar(a);
+      location.hash = '#/anim/' + a.id;
+    });
+    app.onclick = async (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      if (b.dataset.act === 'de-dss') {
+        const p = dss.find((x) => x.id === $('#anim-dss').value);
+        if (!p) return;
+        const a = D.animacaoDaDSS(p);
+        await Store.gravar(a);
+        location.hash = '#/anim/' + a.id;
+        return;
+      }
+      const card = b.closest('.gcard');
+      const a = card && anims.find((x) => x.id === card.dataset.id);
+      if (!a) return;
+      if (b.dataset.act === 'json') baixar(`Animacao_${slug(a.tema)}.json`, new Blob([JSON.stringify(a)], { type: 'application/json' }));
+      if (b.dataset.act === 'dup') { const c = JSON.parse(JSON.stringify(a)); c.id = D.uid('anim'); c.tema += ' (cópia)'; c.criadoEm = c.atualizadoEm = new Date().toISOString(); await Store.gravar(c); telaAnimacao(); }
+      if (b.dataset.act === 'apagar') { if (!confirm(`Excluir a animação “${a.tema}”?\n\nIsso não pode ser desfeito.`)) return; await Store.apagar(a.id); telaAnimacao(); }
+    };
   }
+
+  /* ================= TELA: EDITOR DE ANIMAÇÃO ================= */
+  const an = { a: null, sel: 0, t: 0, tocando: false, raf: 0, base: 0, audio: null, sujo: false, timer: null, gravando: null };
+  const totalAn = () => D.duracaoAnim(an.a);
+  const inicioCena = (k) => an.a.cenas.slice(0, k).reduce((s, c) => s + Math.max(1, +c.duracao || 0), 0);
+
+  async function telaAnimEditor(id) {
+    const a0 = id && (await Store.pegar(id));
+    if (!a0 || a0.kind !== 'anim') { app.innerHTML = `<div class="pagina"><div class="painel"><h2>Animação não encontrada</h2><a class="btn" href="#/animacao">Voltar</a></div></div>`; return; }
+    an.a = D.normalizarAnim(a0); an.sel = 0; an.t = 1.5; an.tocando = false;
+    prepararAudio();
+    saidaPendente = async () => { pausarAn(); if (an.gravando) an.gravando.cancelado = true; await salvarAn(); };
+    app.innerHTML = `<div class="ed">
+<div class="ed-top"><div class="ed-tit"><span class="tag">Animação</span><b id="an-tema">${esc(an.a.tema || 'Sem tema')}</b><span class="salvo" id="an-salvo">Salvo ✓</span></div>
+<div class="acoes"><a class="btn sec pq" href="#/animacao">Minhas animações</a><button class="btn sec pq" data-act="json">Baixar .json</button><button class="btn pq" data-act="exportar">🎬 Exportar vídeo</button></div></div>
+<div class="ed-cols"><aside class="ed-esq"><div id="an-painel"></div></aside>
+<main class="ed-dir"><div class="player"><canvas id="an-canvas" width="1280" height="720"></canvas>
+<div class="player-ctrl"><button class="btn pq" data-act="play" id="an-play">▶ Play</button><input type="range" id="an-range" min="0" max="1000" value="0"><span id="an-tempo">0:00 / 0:00</span></div>
+<div class="linha-tempo" id="an-linha"></div>
+<div id="an-grav" class="grav" hidden></div>
+<small class="dica">${(() => { const f = D.formatoVideo(true); return f ? `Este navegador grava em <b>${f.ext.toUpperCase()}</b>.${f.ext === 'webm' ? ' Para MP4, use o Chrome ou o Edge atualizados. WebM abre no navegador, no VLC e no WhatsApp Web; se precisar de MP4, dá para converter depois.' : ''} A gravação leva o mesmo tempo da animação: deixe esta aba aberta e visível.` : 'Este navegador não grava vídeo. Use o Chrome ou o Edge.'; })()}</small>
+</div></main></div></div>`;
+    await D.prepararAnim(an.a);
+    desenharPainelAn();
+    desenharLinha();
+    quadro();
+    ligarEventosAn();
+  }
+
+  function prepararAudio() {
+    if (an.audio) { an.audio.pause(); an.audio = null; }
+    if (an.a.musica) { an.audio = new Audio(an.a.musica); an.audio.loop = true; an.audio.volume = +an.a.volume || 0.8; }
+  }
+
+  function desenharPainelAn() {
+    const a = an.a, el = $('#an-painel');
+    const M = Object.fromEntries(Object.entries(D.MODELOS_CENA).map(([k, v]) => [k, v.nome]));
+    const lista = a.cenas.map((c, k) => `<div class="sl-item${k === an.sel ? ' sel' : ''}" data-act="sel" data-i="${k}"><span class="sl-n">${k + 1}</span><span class="sl-txt"><small>${esc(M[c.modelo] || c.modelo)} · ${Math.max(1, +c.duracao || 0)} s</small><b>${esc(c.titulo || c.texto || c.numero || '—')}</b></span>
+<span class="sl-acts"><button data-act="subir" data-i="${k}" title="Subir">↑</button><button data-act="descer" data-i="${k}" title="Descer">↓</button><button data-act="dup" data-i="${k}" title="Duplicar">⧉</button><button data-act="del" data-i="${k}" title="Excluir">✕</button></span></div>`).join('');
+    const c = a.cenas[an.sel];
+    const md = c && D.MODELOS_CENA[c.modelo];
+    let campos = '';
+    if (c) {
+      campos = `<div class="campos-top"><h3>Cena ${an.sel + 1}</h3><span class="contador">${Math.max(1, +c.duracao || 0)} s</span></div>
+${F.sel('Modelo da cena', 'c:modelo', M, c.modelo, { rr: 1 })}${md && md.dica ? `<small class="dica">${esc(md.dica)}</small>` : ''}
+${md.campos.includes('numero') ? F.inp('Número', 'c:numero', c.numero, { ph: 'Ex.: 30', attr: 'inputmode="decimal" maxlength="12"' }) : ''}
+${md.campos.includes('icone') ? F.sel('Ícone', 'c:icone', Object.fromEntries(Object.entries(D.ICONE_NOMES).filter(([k]) => k)), c.icone) : ''}
+${md.campos.includes('titulo') ? F.inp(c.modelo === 'numero' ? 'Legenda do número' : 'Título', 'c:titulo', c.titulo, { attr: 'maxlength="90"' }) : ''}
+${md.campos.includes('texto') ? F.area(c.modelo === 'lista' ? 'Itens (um por linha, até 4)' : c.modelo === 'frase' ? 'Frase' : 'Texto de apoio', 'c:texto', c.texto, { rows: c.modelo === 'lista' ? 4 : 2 }) : ''}
+${F.inp('Duração da cena (segundos)', 'c:duracao', c.duracao, { type: 'number', attr: 'min="2" max="20" step="1"' })}`;
+    }
+    el.innerHTML = `<div class="campos" style="padding-top:14px">
+${F.inp('Tema', 'a:tema', a.tema, { attr: 'maxlength="90"' })}
+<div class="f"><span>Cor de destaque</span><div class="cor-row"><input type="color" data-b="a:cor" value="${esc(a.cor || '#FF5800')}"><button class="btn link pq" data-act="cor-padrao">Voltar ao laranja</button></div></div>
+<div class="f up"><span>Música (opcional)</span><div class="up-row">${a.musica ? `<span class="musica-nome">♪ ${esc(a.musicaNome || 'música')}</span>` : '<span class="up-mini vazio" style="width:auto;padding:0 10px">sem música</span>'}
+<label class="btn sec pq">Enviar…<input type="file" hidden accept="audio/*" data-musica="1"></label>${a.musica ? '<button class="btn link pq" data-act="rm-musica">Remover</button>' : ''}</div>
+${a.musica ? `<label class="f"><span>Volume</span><input type="range" min="0" max="1" step="0.05" data-b="a:volume" value="${esc(a.volume)}"></label>` : '<small>MP3 ou outro áudio seu, com direito de uso. Toca em volta e some no final.</small>'}</div>
+<h3>Cenas <small class="c-cinza">${a.cenas.length}/${D.LIMITE_CENAS} · ${mmss(totalAn())}</small></h3>
+<div class="sl-lista">${lista}</div>
+<div class="sl-add"><select id="an-add">${Object.entries(M).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select><button class="btn pq" data-act="add" ${a.cenas.length >= D.LIMITE_CENAS ? 'disabled' : ''}>+ Cena</button></div>
+${campos}</div>`;
+  }
+  function desenharLinha() {
+    const tot = totalAn();
+    $('#an-linha').innerHTML = an.a.cenas.map((c, k) => `<button data-act="sel" data-i="${k}" class="${k === an.sel ? 'sel' : ''}" style="flex:${Math.max(1, +c.duracao || 0)}" title="${esc(D.MODELOS_CENA[c.modelo] ? D.MODELOS_CENA[c.modelo].nome : '')}">${k + 1}</button>`).join('');
+    $('#an-range').max = Math.round(tot * 100);
+  }
+  function quadro() {
+    const cv = $('#an-canvas');
+    if (!cv) return;
+    const r = D.desenharAnim(cv.getContext('2d'), an.a, an.t);
+    $('#an-range').value = Math.round(an.t * 100);
+    $('#an-tempo').textContent = `${mmss(an.t)} / ${mmss(r.total)}`;
+    $$('#an-linha button').forEach((b, k) => b.classList.toggle('ativa', k === r.cena));
+  }
+  function tocarAn() {
+    if (an.tocando) { pausarAn(); return; }
+    const tot = totalAn();
+    if (an.t >= tot - 0.05) an.t = 0;
+    an.tocando = true; an.base = performance.now() - an.t * 1000;
+    $('#an-play').textContent = '❚❚ Pausar';
+    if (an.audio) { try { an.audio.currentTime = an.t % (an.audio.duration || 1e9); } catch (e) { /* ok */ } an.audio.play().catch(() => {}); }
+    const passo = () => {
+      if (!an.tocando) return;
+      an.t = (performance.now() - an.base) / 1000;
+      if (an.t >= tot) { an.t = tot; quadro(); pausarAn(); return; }
+      quadro();
+      an.raf = requestAnimationFrame(passo);
+    };
+    an.raf = requestAnimationFrame(passo);
+  }
+  function pausarAn() {
+    an.tocando = false; cancelAnimationFrame(an.raf);
+    if (an.audio) an.audio.pause();
+    const b = $('#an-play'); if (b) b.textContent = '▶ Play';
+  }
+  function irParaCena(k) { an.t = inicioCena(k) + Math.min(1.6, Math.max(1, +an.a.cenas[k].duracao || 0) - 0.5); quadro(); }
+  function mudouAn(estrutura) {
+    if (estrutura) { desenharPainelAn(); desenharLinha(); }
+    if (!an.tocando) quadro();
+    $('#an-salvo').textContent = 'Salvando…';
+    an.sujo = true; clearTimeout(an.timer); an.timer = setTimeout(salvarAn, 600);
+  }
+  async function salvarAn() {
+    clearTimeout(an.timer);
+    if (!an.a || !an.sujo) return;
+    an.sujo = false; an.a.atualizadoEm = new Date().toISOString();
+    try { await Store.gravar(an.a); const s = $('#an-salvo'); if (s) s.textContent = 'Salvo ✓'; }
+    catch (e) { toast('Não foi possível salvar (espaço cheio?). Baixe o .json para não perder.', 'erro', 6000); }
+  }
+
+  function ligarEventosAn() {
+    const raiz = $('.ed');
+    raiz.addEventListener('input', (e) => {
+      const b = e.target.dataset.b;
+      if (!b) return;
+      const [esc0, k] = b.split(':');
+      const o = esc0 === 'a' ? an.a : an.a.cenas[an.sel];
+      let v = e.target.value;
+      if (k === 'duracao') { if (v === '') return; v = Math.max(1, Math.min(30, Math.round(+v) || 1)); }
+      if (k === 'volume') { v = +v; if (an.audio) an.audio.volume = v; }
+      o[k] = v;
+      if (k === 'modelo') { const c = an.a.cenas[an.sel]; c.duracao = D.MODELOS_CENA[v].dur; D.prepararAnim(an.a).then(() => quadro()); irParaCena(an.sel); mudouAn(true); return; }
+      if (k === 'tema') $('#an-tema').textContent = v || 'Sem tema';
+      if (k === 'cor') D.prepararAnim(an.a).then(() => quadro());
+      if (k === 'duracao') { desenharLinha(); }
+      mudouAn(false);
+      const it = $(`#an-painel .sl-item[data-i="${an.sel}"] b`);
+      if (it && esc0 === 'c') { const c = an.a.cenas[an.sel]; it.textContent = c.titulo || c.texto || c.numero || '—'; }
+    });
+    raiz.addEventListener('change', async (e) => {
+      if (e.target.dataset.b === 'c:duracao') { desenharPainelAn(); desenharLinha(); }
+      if (!e.target.dataset.musica || !e.target.files[0]) return;
+      const f = e.target.files[0]; e.target.value = '';
+      if (f.size > 20 * 1024 * 1024) { toast('Música muito grande (máximo 20 MB). Use um MP3 mais curto.', 'erro', 5000); return; }
+      const r = new FileReader();
+      r.onload = () => { an.a.musica = r.result; an.a.musicaNome = f.name; prepararAudio(); mudouAn(true); toast('Música adicionada.'); };
+      r.onerror = () => toast('Não consegui ler esta música.', 'erro');
+      r.readAsDataURL(f);
+    });
+    $('#an-range').addEventListener('input', (e) => { pausarAn(); an.t = +e.target.value / 100; quadro(); });
+    raiz.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b || b.tagName === 'LABEL') return;
+      e.preventDefault();
+      const a = an.a, i = b.dataset.i != null ? +b.dataset.i : null;
+      switch (b.dataset.act) {
+        case 'play': tocarAn(); return;
+        case 'sel': an.sel = i; pausarAn(); desenharPainelAn(); desenharLinha(); irParaCena(i); return;
+        case 'subir': if (i > 0) { [a.cenas[i - 1], a.cenas[i]] = [a.cenas[i], a.cenas[i - 1]]; an.sel = i - 1; mudouAn(true); } return;
+        case 'descer': if (i < a.cenas.length - 1) { [a.cenas[i + 1], a.cenas[i]] = [a.cenas[i], a.cenas[i + 1]]; an.sel = i + 1; mudouAn(true); } return;
+        case 'dup': if (a.cenas.length < D.LIMITE_CENAS) { const c = JSON.parse(JSON.stringify(a.cenas[i])); c.id = D.uid('c'); a.cenas.splice(i + 1, 0, c); an.sel = i + 1; mudouAn(true); } return;
+        case 'del': if (a.cenas.length > 1 && confirm(`Excluir a cena ${i + 1}?`)) { a.cenas.splice(i, 1); an.sel = Math.min(an.sel, a.cenas.length - 1); an.t = Math.min(an.t, totalAn()); mudouAn(true); } return;
+        case 'add': if (a.cenas.length < D.LIMITE_CENAS) { const m = $('#an-add').value; a.cenas.splice(an.sel + 1, 0, D.novaCena(m)); an.sel += 1; await D.prepararAnim(a); mudouAn(true); irParaCena(an.sel); } return;
+        case 'cor-padrao': a.cor = '#FF5800'; await D.prepararAnim(a); mudouAn(true); return;
+        case 'rm-musica': a.musica = ''; a.musicaNome = ''; prepararAudio(); mudouAn(true); return;
+        case 'json': await salvarAn(); baixar(`Animacao_${slug(a.tema)}.json`, new Blob([JSON.stringify(a)], { type: 'application/json' })); return;
+        case 'exportar': exportarVideo(); return;
+        case 'cancelar-grav': if (an.gravando) an.gravando.cancelado = true; return;
+      }
+    });
+  }
+
+  async function exportarVideo() {
+    if (an.gravando) return;
+    pausarAn();
+    await salvarAn();
+    const box = $('#an-grav');
+    const tot = totalAn();
+    box.hidden = false;
+    box.innerHTML = `<div class="grav-top"><b>Gravando o vídeo…</b><span id="grav-pct">0%</span><button class="btn link pq" data-act="cancelar-grav">Cancelar</button></div><div class="grav-barra"><div id="grav-fill"></div></div>
+<small>Leva cerca de ${mmss(tot)}. Deixe esta aba aberta e visível até terminar.</small>`;
+    $$('.ed-top .btn, .ed-esq input, .ed-esq select, .ed-esq textarea, .ed-esq button').forEach((x) => { x.dataset.estava = x.disabled ? '1' : ''; x.disabled = true; });
+    const sinal = { cancelado: false };
+    an.gravando = sinal;
+    try {
+      const r = await D.gravarVideo(an.a, $('#an-canvas'), (f) => {
+        const pct = Math.round(f * 100);
+        const fi = $('#grav-fill'); if (fi) fi.style.width = pct + '%';
+        const pc = $('#grav-pct'); if (pc) pc.textContent = pct + '%';
+      }, sinal);
+      if (r) {
+        baixar(`Animacao_${slug(an.a.tema)}.${r.ext}`, r.blob);
+        toast(`Vídeo ${r.ext.toUpperCase()} baixado.`, '', 5000);
+      } else toast('Gravação cancelada.');
+    } catch (e) {
+      console.error(e);
+      toast(e.message || 'Não foi possível gravar o vídeo.', 'erro', 7000);
+    } finally {
+      an.gravando = null;
+      box.hidden = true;
+      $$('.ed-top .btn, .ed-esq input, .ed-esq select, .ed-esq textarea, .ed-esq button').forEach((x) => { x.disabled = x.dataset.estava === '1'; });
+      an.t = 0; quadro();
+    }
+  }
+
+  /* ================= MENU BAIXAR e EXPORTAÇÕES ================= */
+  const menuBaixar = () => `<details class="menu"><summary class="btn pq">Baixar ▾</summary><div class="menu-lista">
+<button data-act="pptx"><b>PowerPoint</b> (.pptx)</button><button data-act="pdf"><b>PDF</b> dos slides</button>
+<button data-act="roteiro"><b>Roteiro</b> (Word)</button><button data-act="quiz"><b>Quiz</b> (Word)</button>
+<button data-act="json"><b>Projeto</b> (.json) para reabrir depois</button></div></details>`;
+  let exportando = false;
+  async function exportar(tipo, p) {
+    if (exportando) return;
+    exportando = true;
+    $$('details.menu').forEach((d) => d.removeAttribute('open'));
+    try {
+      if (tipo === 'pptx') {
+        toast('Gerando o PowerPoint…');
+        const b = await D.exportarPPTX(p);
+        baixar(D.nomeArquivo(p, 'pptx'), b);
+        toast('PowerPoint baixado. A fala de cada slide está nas anotações do apresentador.', '', 5000);
+      } else if (tipo === 'roteiro') {
+        toast('Gerando o roteiro…');
+        const r = await D.exportarRoteiro(p);
+        baixar('Roteiro_' + D.nomeArquivo(p, 'docx'), r.blob);
+        if (r.desconhecidas.length) toast(`Roteiro baixado. Siglas sem significado cadastrado: ${r.desconhecidas.join(', ')}. Cadastre em “Dados do DSS → Siglas da empresa” e baixe de novo.`, 'aviso', 9000);
+        else toast('Roteiro baixado. Duração total estimada: ' + D.formatarDuracao(r.totalSeg) + '.', '', 5000);
+      } else if (tipo === 'quiz') {
+        toast('Gerando o quiz…');
+        const vazio = !p.quiz || p.quiz.every((q) => !q.pergunta);
+        baixar('Quiz_' + D.nomeArquivo(p, 'docx'), await D.exportarQuiz(vazio ? Object.assign({}, p, { quiz: D.sugerirQuiz(p) }) : p));
+        toast(vazio ? 'Quiz baixado com perguntas sugeridas automaticamente. Para revisar, use a aba “Quiz” do editor.' : 'Quiz baixado.', '', 6000);
+      }
+    } catch (e) {
+      console.error(e);
+      toast('Não foi possível gerar o arquivo: ' + (e.message || e), 'erro', 6000);
+    } finally { exportando = false; }
+  }
+  D.exportar = exportar;
 
   /* ================= ARQUIVOS: JSON e PDF ================= */
   function exportarJSON(p) {
@@ -780,6 +1422,11 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
   async function importarJSON(file) {
     try {
       const o = JSON.parse(await file.text());
+      if (o && o.kind === 'anim' && Array.isArray(o.cenas)) {
+        const a = D.normalizarAnim(o);
+        if (await Store.pegar(a.id) && !confirm('Esta animação já existe neste navegador.\n\nOK = substituir\nCancelar = abrir como cópia nova')) a.id = D.uid('anim');
+        await Store.gravar(a); toast('Animação aberta.'); location.hash = '#/anim/' + a.id; return;
+      }
       if (!o || !Array.isArray(o.slides)) throw new Error('formato');
       let p = D.normalizarProjeto(o);
       delete p.formatoArquivo; delete p.versao;
@@ -820,6 +1467,7 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
   D.imprimirPDF = imprimirPDF;
 
   /* ================= INÍCIO DO APP ================= */
+  document.addEventListener('click', (e) => { if (!e.target.closest('details.menu')) $$('details.menu[open]').forEach((d) => d.removeAttribute('open')); });
   window.addEventListener('hashchange', rota);
   window.addEventListener('beforeunload', () => { if (ed.sujo) salvarAgora(); });
   window.addEventListener('resize', () => ajustarEscalas());
