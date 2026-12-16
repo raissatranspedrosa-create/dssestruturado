@@ -8,7 +8,7 @@
   const tem = (s) => s != null && String(s).trim() !== '';
 
   D.IA_PROVEDORES = {
-    site: { nome: '⭐ IA do site — grátis, sem chave, qualquer PC (recomendada)', tipo: 'site', semChave: true },
+    site: { nome: '⭐ IA do site — grátis e sem chave (testa 5 IAs e troca sozinha)', tipo: 'site', semChave: true },
     offline: { nome: '⭐ Assistente SSMA sem internet — instantâneo e sem limite', tipo: 'offline', semChave: true },
     navegador: { nome: 'IA baixada no navegador — experimental (precisa de PC com placa de vídeo)', tipo: 'webllm', semChave: true, modelo: 'Qwen2.5-3B-Instruct-q4f16_1-MLC',
       modelos: { 'Qwen2.5-3B-Instruct-q4f16_1-MLC': 'Leve — Qwen 2.5 3B (baixa ~2 GB, PC comum)', 'Qwen2.5-7B-Instruct-q4f16_1-MLC': 'Melhor — Qwen 2.5 7B (baixa ~5 GB, precisa de placa de vídeo)', 'Llama-3.2-3B-Instruct-q4f16_1-MLC': 'Alternativa — Llama 3.2 3B (~2 GB)' } },
@@ -108,25 +108,47 @@
   /* IA do site: serviço público e gratuito (Pollinations), sem chave.
      Se não responder, quem chama usa o Assistente SSMA sem internet. */
   const esperar = (ms, sinal) => new Promise((res, rej) => { const t = setTimeout(res, ms); if (sinal) sinal.addEventListener('abort', () => { clearTimeout(t); rej(new Error('Cancelado.')); }); });
+  /* A "IA do site" testa 5 IAs grátis em sequência (Pollinations, sem chave).
+     Se uma estiver ocupada ou falhar, passa para a próxima; se todas falharem, o
+     Assistente SSMA (sem internet) assume, então nunca trava. */
+  D.IA_MODELOS_SITE = [
+    { id: 'openai', nome: 'GPT (OpenAI)' },
+    { id: 'mistral', nome: 'Mistral' },
+    { id: 'llama', nome: 'Llama (Meta)' },
+    { id: 'deepseek', nome: 'DeepSeek' },
+    { id: 'qwen-coder', nome: 'Qwen' }
+  ];
+  D.iaUltimoModelo = '';
   async function chamarSite(sistema, usuario, sinal) {
     const ctrl = new AbortController();
-    const limite = setTimeout(() => ctrl.abort(), 110000);
+    const limite = setTimeout(() => ctrl.abort(), 118000);
     if (sinal) sinal.addEventListener('abort', () => ctrl.abort());
-    const corpo = { model: 'openai', messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }], jsonMode: true, response_format: { type: 'json_object' }, private: true, referrer: 'gerador-apresentacoes-ssma' };
+    const base = { messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }], jsonMode: true, response_format: { type: 'json_object' }, private: true, referrer: 'animados-ssma' };
+    const urls = ['https://text.pollinations.ai/openai', 'https://gen.pollinations.ai/v1/chat/completions'];
+    const modelos = D.IA_MODELOS_SITE;
     try {
-      for (const url of ['https://text.pollinations.ai/openai', 'https://gen.pollinations.ai/v1/chat/completions']) {
-        for (let tent = 0; tent < 2; tent++) {
-          let r;
-          try { r = await fetch(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); }
-          catch (e) { if (sinal && sinal.aborted) throw new Error('Cancelado.'); break; }
-          if (r.status === 429 && tent === 0) { if (D.iaProgresso) D.iaProgresso('A IA gratuita está ocupada; tentando de novo em alguns segundos…'); await esperar(16000, sinal); continue; }
-          if (!r.ok) break;
-          const txt = await r.text();
-          let j = null; try { j = JSON.parse(txt); } catch (e) { /* texto puro */ }
-          const msg = j && j.choices && j.choices[0] && j.choices[0].message;
-          const conteudo = msg ? (typeof msg.content === 'string' ? msg.content : '') : (j && !j.choices ? JSON.stringify(j) : txt);
-          try { return lerJSON(conteudo); } catch (e) { break; }
+      for (let passada = 0; passada < 2; passada++) {
+        let ocupadas = 0;
+        for (let i = 0; i < modelos.length; i++) {
+          const m = modelos[i];
+          if (D.iaProgresso) D.iaProgresso(`Gerando com a IA ${m.nome} (${i + 1} de ${modelos.length})…`);
+          for (const url of urls) {
+            let r;
+            try { r = await fetch(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ model: m.id }, base)) }); }
+            catch (e) { if (sinal && sinal.aborted) throw new Error('Cancelado.'); continue; }
+            if (r.status === 429) { ocupadas++; break; } // ocupada: pula para a próxima IA
+            if (!r.ok) continue;
+            const txt = await r.text();
+            let j = null; try { j = JSON.parse(txt); } catch (e) { /* texto puro */ }
+            const msg = j && j.choices && j.choices[0] && j.choices[0].message;
+            const conteudo = msg ? (typeof msg.content === 'string' ? msg.content : '') : (j && !j.choices ? JSON.stringify(j) : txt);
+            try { const res = lerJSON(conteudo); D.iaUltimoModelo = m.nome; return res; } catch (e) { continue; } // sem JSON: tenta a próxima IA
+          }
         }
+        // ninguém respondeu. Se foi porque estavam ocupadas, espera e tenta tudo de novo uma vez.
+        if (!ocupadas || passada === 1) break;
+        if (D.iaProgresso) D.iaProgresso('As IAs gratuitas estão ocupadas; tentando de novo em alguns segundos…');
+        await esperar(15000, sinal);
       }
     } finally { clearTimeout(limite); }
     const e = new Error('IA online indisponível'); e.fallback = true; throw e;
@@ -394,6 +416,33 @@ ${FORMATO_JSON(true)}`;
     if (!T) return { texto: 'Sem internet, eu só consigo responder sobre os temas de segurança da base do Assistente SSMA (' + D.temasConhecidos().slice(0, 12).join(', ') + '…). Conecte-se à internet para pesquisar qualquer assunto, ou use os botões de pesquisa abaixo.', fontes: [], fonte: 'Assistente SSMA (sem internet)' };
     const li = (a) => a.map((x) => '- ' + (Array.isArray(x) ? x.filter(Boolean).join(': ') : x)).join('\n');
     return { texto: `## ${T.nome}\n\n**Mensagem principal:** ${T.msg}\n\n### Riscos\n${li([T.risco[1]])}\n\n### O que fazer\n${li(T.passos[1].map((b) => b.filter ? b.filter(Boolean).join(' — ') : b))}\n\n### Dicas\n${li(T.dicas[1])}\n\n### Errado x certo\n${li(T.errado.map((x) => '❌ ' + x))}\n${li(T.certo.map((x) => '✅ ' + x))}`, fontes: [], fonte: 'Assistente SSMA (sem internet)' };
+  };
+
+  /* ---------------- narração (voz lendo o texto das cenas) ---------------- */
+  D.VOZES_NARR = { nova: 'Feminina clara', shimmer: 'Feminina suave', alloy: 'Neutra', echo: 'Masculina', onyx: 'Masculina grave', fable: 'Expressiva' };
+  D.gerarNarracao = async function (a, sinal, voz) {
+    const partes = (a.cenas || []).map((c) => D.textoCena(c)).filter(Boolean);
+    const script = partes.join('. ').replace(/\.{2,}/g, '.').replace(/\s+/g, ' ').trim().slice(0, 2600);
+    if (!script) throw new Error('Não há texto para narrar. Preencha os títulos e textos das cenas.');
+    const v = D.VOZES_NARR[voz] ? voz : 'nova';
+    const corpo = { model: 'openai-audio', modalities: ['text', 'audio'], audio: { voice: v, format: 'mp3' },
+      messages: [{ role: 'system', content: 'Você é um narrador profissional de vídeos de segurança do trabalho. Leia em voz alta, em português do Brasil, com tom claro, firme e pausado, EXATAMENTE o texto a seguir. Não comente, não acrescente nada, não leia pontuação.' }, { role: 'user', content: script }],
+      private: true, referrer: 'animados-ssma' };
+    const ctrl = new AbortController(); const lim = setTimeout(() => ctrl.abort(), 120000);
+    if (sinal) sinal.addEventListener('abort', () => ctrl.abort());
+    try {
+      const r = await fetch('https://text.pollinations.ai/openai', { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+      if (!r.ok) throw new Error('O serviço de narração está ocupado agora (' + r.status + '). Tente de novo em instantes.');
+      const j = await r.json();
+      const msg = j.choices && j.choices[0] && j.choices[0].message;
+      const au = msg && msg.audio;
+      if (au && au.data) return { url: 'data:audio/mp3;base64,' + au.data, nome: 'Narração — ' + D.VOZES_NARR[v] };
+      throw new Error('O serviço não devolveu o áudio. Tente outra voz ou de novo.');
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error('Cancelado.');
+      if (/Failed to fetch|NetworkError/.test(e.message)) throw new Error('Não consegui gerar a narração. A narração precisa de internet.');
+      throw e;
+    } finally { clearTimeout(lim); }
   };
 
   /* ---------------- gerar apresentação inteira ---------------- */

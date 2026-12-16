@@ -624,3 +624,8 @@ code { background: var(--lavanda); color: var(--roxo2); }
 .ocupado-box.ed-img { width: min(1080px, 96vw); }
 .ei-prev canvas { width: auto; height: auto; }
 .ocupado-box.img-box { max-width: none; }
+
+/* narração */
+.narr-bloco { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--linha); display: flex; flex-direction: column; gap: 8px; }
+.narr-tit { font-weight: 700; color: #3B2D5C; }
+#an-voz { padding: 7px 10px; border-radius: 10px; border: 1.5px solid var(--linha); font: inherit; font-size: 14px; }

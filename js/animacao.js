@@ -69,7 +69,8 @@
     return Object.assign({ id: D.uid('c'), modelo, titulo: '', texto: '', numero: '', icone: modelo === 'proibido' ? 'celular' : 'escudo', duracao: m.dur, imagem: '', descImagem: '', figura: '', fundoTipo: 'herdar', fundoCor: '#0F345A', fundoImg: '', fundoEscuro: 0.35, camadas: [] }, extra || {});
   };
   D.normalizarAnim = function (a) {
-    a = Object.assign({ kind: 'anim', id: D.uid('anim'), criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(), tema: '', cor: '#FF5800', cenas: [], musica: '', musicaNome: '', volume: 0.8, logo: '', figura: '', formato: 'horizontal', estilo: 'papel', logoTodas: false, reel: null, fundoTipo: 'estilo', fundoCor: '#0F345A', fundoImg: '', fundoEscuro: 0.35 }, a || {});
+    a = Object.assign({ kind: 'anim', id: D.uid('anim'), criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(), tema: '', cor: '#FF5800', cenas: [], musica: '', musicaNome: '', volume: 0.8, logo: '', figura: '', formato: 'horizontal', estilo: 'papel', logoTodas: false, reel: null, semente: Math.floor(Math.random() * 1e9), narracao: '', narracaoNome: '', volNarr: 1, legendas: false, transicao: 'folha', fundoTipo: 'estilo', fundoCor: '#0F345A', fundoImg: '', fundoEscuro: 0.35 }, a || {});
+    if (!a.semente) a.semente = Math.floor(Math.random() * 1e9);
     if (!a.figura) a.figura = D.figuraDoTema(a.tema + ' ' + a.cenas.map((c) => c.titulo).join(' '));
     a.cenas = (a.cenas || []).map((c) => D.novaCena(c.modelo, c));
     return a;
@@ -553,6 +554,41 @@
     if (!tem(texto)) return y;
     return tiras(id, texto, XV, y, Object.assign({ tam: 60, min: 36, maxW: LV, maxL: 4, peso: 700 }, o));
   }
+  /* Variação "ilimitada" de visual: uma semente por vídeo sorteia, para cada cena,
+     uma paleta e um enfeite de fundo. Trocar a semente (botão "Variar visual" ou
+     gerar de novo) dá um visual totalmente diferente com o mesmo conteúdo. */
+  function hashN(a, b) { let x = ((a >>> 0) * 374761393 + (b >>> 0) * 668265263) >>> 0; x = ((x ^ (x >>> 13)) * 1274126177) >>> 0; return (x ^ (x >>> 16)) >>> 0; }
+  function rngCena(i) { return hashN(S.anim.semente || 1, (i + 1) * 2654435761) / 4294967296; }
+  const PALETAS = [
+    (A, so) => ({ bg: CLARO, selo: A, ic: so === '#FFFFFF' ? '#FFFFFF' : NAVY2, tit: { fundo: NAVY, cor: '#FFFFFF' }, txt: { fundo: '#FFFFFF', cor: NAVY }, claro: true }),
+    (A, so) => ({ bg: NAVY2, selo: A, ic: so, tit: { fundo: CREME, cor: NAVY }, txt: { fundo: A, cor: so }, claro: false }),
+    (A, so) => ({ bg: A, selo: NAVY2, ic: '#FFFFFF', tit: { fundo: '#FFFFFF', cor: NAVY }, txt: { fundo: NAVY, cor: '#FFFFFF' }, claro: false }),
+    (A, so) => ({ bg: CREME, selo: NAVY2, ic: '#FFFFFF', tit: { fundo: A, cor: so }, txt: { fundo: NAVY, cor: '#FFFFFF' }, claro: true }),
+    (A, so) => ({ bg: NAVY, selo: '#FFFFFF', ic: NAVY2, tit: { fundo: A, cor: so }, txt: { fundo: '#FFFFFF', cor: NAVY }, claro: false }),
+    (A, so) => ({ bg: CLARO, selo: NAVY2, ic: '#FFFFFF', tit: { fundo: A, cor: so }, txt: { fundo: NAVY, cor: '#FFFFFF' }, claro: true }),
+    (A, so) => ({ bg: NAVY2, selo: '#FFFFFF', ic: NAVY2, tit: { fundo: A, cor: so }, txt: { fundo: CREME, cor: NAVY }, claro: false }),
+    (A, so) => ({ bg: A, selo: '#FFFFFF', ic: A, tit: { fundo: NAVY, cor: '#FFFFFF' }, txt: { fundo: '#FFFFFF', cor: NAVY }, claro: false }),
+    (A, so) => ({ bg: CREME, selo: A, ic: so, tit: { fundo: NAVY, cor: '#FFFFFF' }, txt: { fundo: '#FFFFFF', cor: NAVY }, claro: true })
+  ];
+  function pal() {
+    const i = S.idx || 0, n = PALETAS.length;
+    let idx = Math.floor(rngCena(i) * n) % n;
+    const ant = Math.floor(rngCena(i - 1) * n) % n;
+    if (idx === ant) idx = (idx + 1) % n; // cenas seguidas nunca repetem a paleta
+    const P = PALETAS[idx](S.A, S.sobre);
+    P.motivo = Math.floor(rngCena(i + 97) * 4); // 0 = limpo, 1..3 = enfeites
+    return P;
+  }
+  /* enfeite de fundo, atrás do conteúdo — some discreto, só para variar */
+  function motivo(P) {
+    const m = P.motivo || 0; if (!m) return;
+    const g = S.ctx, cor = (P.bg === CLARO || P.bg === CREME) ? NAVY2 : '#FFFFFF';
+    g.save(); g.globalAlpha = P.claro ? 0.07 : 0.11; g.fillStyle = cor;
+    if (m === 1) { g.beginPath(); g.arc(W * 0.12, H * 0.1, W * 0.2, 0, 7); g.arc(W * 0.95, H * 0.92, W * 0.26, 0, 7); g.fill(); }
+    else if (m === 2) { g.translate(W * 0.5, H * 0.5); g.rotate(-0.46); g.fillRect(-W, -H * 0.11, 2 * W, H * 0.14); }
+    else { for (let y = 70; y < H; y += 96) for (let x = 70; x < W; x += 96) { g.beginPath(); g.arc(x, y, W > H ? 5 : 7, 0, 7); g.fill(); } }
+    g.restore();
+  }
   const CENAS_V = {
     abertura(c) {
       fundo(NAVY2);
@@ -579,9 +615,9 @@
       textoV('txt', c.texto, y + 8, { fundo: S.A, cor: S.sobre, inicio: 0.7, tam: 46, maxL: 3 });
     },
     alerta(c) {
-      fundo(CLARO);
-      const y = tituloV('tit', c.titulo, YT, { tam: 80, min: 46, maxL: 3, fundo: NAVY, cor: '#FFFFFF', inicio: 0.2 });
-      textoV('txt', c.texto, y + 6, { fundo: '#FFFFFF', cor: NAVY, inicio: 0.6 });
+      const P = pal(); fundo(P.bg); motivo(P);
+      const y = tituloV('tit', c.titulo, YT, { tam: 80, min: 46, maxL: 3, fundo: P.tit.fundo, cor: P.tit.cor, inicio: 0.2 });
+      textoV('txt', c.texto, y + 6, { fundo: P.txt.fundo, cor: P.txt.cor, inicio: 0.6 });
       const p = prog(0.3, 0.5), trem = Math.sin(S.lt * 26) * 0.09 * (1 - clamp((S.lt - 0.3) / 1.4));
       triangulo(500, 1200, 500, trem, volta(p), 'tri');
       losango(850, 980 + sai(prog(0.8, 0.6)) * 60, 140, 0.06, prog(0.8, 0.3) > 0 ? 1 : 0.001, 'los');
@@ -621,17 +657,17 @@
       }, false);
     },
     icone(c) {
-      fundo(CLARO);
-      const y = tituloV('tit', c.titulo, YT, { tam: 80, min: 46, maxL: 3, fundo: NAVY, cor: '#FFFFFF', inicio: 0.2 });
-      textoV('txt', c.texto, y + 6, { fundo: '#FFFFFF', cor: NAVY, inicio: 0.6 });
+      const P = pal(); fundo(P.bg); motivo(P);
+      const y = tituloV('tit', c.titulo, YT, { tam: 80, min: 46, maxL: 3, fundo: P.tit.fundo, cor: P.tit.cor, inicio: 0.2 });
+      textoV('txt', c.texto, y + 6, { fundo: P.txt.fundo, cor: P.txt.cor, inicio: 0.6 });
       const p = prog(0.3, 0.5);
-      selo(520, 1170, 270, S.A, volta(p), 'bola', 13);
-      if (p > 0.4) icone(c.icone || 'escudo', S.sobre === '#FFFFFF' ? '#FFFFFF' : NAVY2, 520, 1170, 320, Math.sin(S.lt * 3) * 0.06, volta(clamp((p - 0.4) / 0.6)), 'ic');
+      selo(520, 1170, 270, P.selo, volta(p), 'bola', 13);
+      if (p > 0.4) icone(c.icone || 'escudo', P.ic, 520, 1170, 320, Math.sin(S.lt * 3) * 0.06, volta(clamp((p - 0.4) / 0.6)), 'ic');
     },
     proibido(c) {
-      fundo(CLARO);
-      const y = tituloV('tit', c.titulo, YT, { tam: 80, min: 46, maxL: 3, fundo: NAVY, cor: '#FFFFFF', inicio: 0.15 });
-      textoV('txt', c.texto, y + 6, { fundo: '#FFFFFF', cor: NAVY, inicio: 0.5 });
+      const P = pal(); fundo(P.bg); motivo(P);
+      const y = tituloV('tit', c.titulo, YT, { tam: 80, min: 46, maxL: 3, fundo: P.tit.fundo, cor: P.tit.cor, inicio: 0.15 });
+      textoV('txt', c.texto, y + 6, { fundo: P.txt.fundo, cor: P.txt.cor, inicio: 0.5 });
       const p = prog(0.3, 0.45), cy = 1180;
       selo(520, cy, 280, '#FFFFFF', volta(p), 'bola', 17);
       if (p > 0.3) icone(c.icone || 'celular', NAVY2, 520, cy, 310, 0, volta(clamp((p - 0.3) / 0.7)), 'ic');
@@ -666,9 +702,9 @@
       const im = imgDe(c.imagem), temImg = pronta(im);
       const p = prog(0.25, 0.6);
       if (temImg && S.estilo === 'fotos') { fotoCheia(im, c, p); return; }
-      fundo(CLARO);
-      const y = tituloV('tit', c.titulo, YT, { tam: 76, min: 44, maxL: 3, fundo: NAVY, cor: '#FFFFFF', inicio: 0.15 });
-      textoV('txt', c.texto, y + 6, { fundo: '#FFFFFF', cor: NAVY, inicio: 0.5 });
+      const P = pal(); fundo(P.bg); motivo(P);
+      const y = tituloV('tit', c.titulo, YT, { tam: 76, min: 44, maxL: 3, fundo: P.tit.fundo, cor: P.tit.cor, inicio: 0.15 });
+      textoV('txt', c.texto, y + 6, { fundo: P.txt.fundo, cor: P.txt.cor, inicio: 0.5 });
       if (temImg) {
         const w = 880, h = 600;
         papel('quadro', 520, 1160 + (1 - sai(p)) * 900, -0.025, 1, (g) => {
@@ -678,7 +714,7 @@
           g.drawImage(im, -im.naturalWidth * k / 2, -im.naturalHeight * k / 2, im.naturalWidth * k, im.naturalHeight * k); g.restore();
         });
       } else {
-        selo(520, 1150, 290, S.A, volta(p), 'bolaI', 31);
+        selo(520, 1150, 290, P.selo, volta(p), 'bolaI', 31);
         const fig = c.figura || S.anim.figura || 'pessoa';
         if (p > 0.3) figura(fig, 520, 1420, fig === 'cobra' ? 1.25 : fig === 'arvore' ? 1.1 : fig === 'caminhao' ? 1.2 : 1.1, S.lt, 'figI');
       }
@@ -771,13 +807,13 @@
       if (tem(c.texto)) tiras('txt', c.texto, 70, y + 6, { tam: 34, min: 24, maxW: 700, maxL: 2, fundo: S.A, cor: S.sobre, inicio: 0.7, peso: 700 });
     },
     alerta(c) {
-      fundo(CLARO);
+      const P = pal(); fundo(P.bg); motivo(P);
       const p = prog(0, 0.5);
       const trem = Math.sin(S.lt * 26) * 0.09 * (1 - clamp(S.lt / 1.4));
       triangulo(330, 380, 430, trem, volta(p), 'tri');
       losango(1110, -120 + sai(prog(0.6, 0.6)) * 260, 150, 0.06, 1, 'los');
-      const y = tiras('tit', c.titulo, 640, 250, { tam: 60, min: 36, maxW: 560, maxL: 3, fundo: NAVY, cor: '#FFFFFF', inicio: 0.45 });
-      if (tem(c.texto)) tiras('txt', c.texto, 640, y + 8, { tam: 34, min: 24, maxW: 560, maxL: 3, fundo: '#FFFFFF', cor: NAVY, inicio: 0.95, peso: 400 });
+      const y = tiras('tit', c.titulo, 640, 250, { tam: 60, min: 36, maxW: 560, maxL: 3, fundo: P.tit.fundo, cor: P.tit.cor, inicio: 0.45 });
+      if (tem(c.texto)) tiras('txt', c.texto, 640, y + 8, { tam: 34, min: 24, maxW: 560, maxL: 3, fundo: P.txt.fundo, cor: P.txt.cor, inicio: 0.95, peso: 400 });
     },
     lista(c) {
       fundo(CLARO);
@@ -822,16 +858,16 @@
       if (tem(c.texto)) tiras('txt', c.texto, 700, y + 6, { tam: 30, min: 22, maxW: 520, maxL: 2, fundo: '#1B4F80', cor: '#FFFFFF', inicio: 1.1, peso: 400 });
     },
     icone(c) {
-      fundo(CLARO);
+      const P = pal(); fundo(P.bg); motivo(P);
       const p = prog(0, 0.5);
-      selo(370, 370, 210, S.A, volta(p), 'bola', 13);
+      selo(370, 370, 210, P.selo, volta(p), 'bola', 13);
       const bal = Math.sin(S.lt * 3) * 0.06;
-      if (p > 0.4) icone(c.icone || 'escudo', S.sobre === '#FFFFFF' ? '#FFFFFF' : NAVY2, 370, 370, 250, bal, volta(clamp((p - 0.4) / 0.6)), 'ic');
-      const y = tiras('tit', c.titulo, 660, 240, { tam: 58, min: 34, maxW: 560, maxL: 3, fundo: NAVY, cor: '#FFFFFF', inicio: 0.45 });
-      if (tem(c.texto)) tiras('txt', c.texto, 660, y + 8, { tam: 32, min: 22, maxW: 560, maxL: 3, fundo: '#FFFFFF', cor: NAVY, inicio: 0.9, peso: 400 });
+      if (p > 0.4) icone(c.icone || 'escudo', P.ic, 370, 370, 250, bal, volta(clamp((p - 0.4) / 0.6)), 'ic');
+      const y = tiras('tit', c.titulo, 660, 240, { tam: 58, min: 34, maxW: 560, maxL: 3, fundo: P.tit.fundo, cor: P.tit.cor, inicio: 0.45 });
+      if (tem(c.texto)) tiras('txt', c.texto, 660, y + 8, { tam: 32, min: 22, maxW: 560, maxL: 3, fundo: P.txt.fundo, cor: P.txt.cor, inicio: 0.9, peso: 400 });
     },
     proibido(c) {
-      fundo(CLARO);
+      const P = pal(); fundo(P.bg); motivo(P);
       const p = prog(0, 0.45);
       selo(370, 370, 215, '#FFFFFF', volta(p), 'bola', 17);
       if (p > 0.3) icone(c.icone || 'celular', NAVY2, 370, 370, 240, 0, volta(clamp((p - 0.3) / 0.7)), 'ic');
@@ -842,8 +878,8 @@
       if (pa > 0) { g.beginPath(); g.arc(0, 0, 196, -Math.PI / 2, -Math.PI / 2 + pa * Math.PI * 2); g.stroke(); }
       if (pl > 0) { const a = 196 * 0.7071; g.beginPath(); g.moveTo(-a, -a); g.lineTo(-a + 2 * a * pl, -a + 2 * a * pl); g.stroke(); }
       g.restore();
-      const y = tiras('tit', c.titulo, 660, 240, { tam: 58, min: 34, maxW: 560, maxL: 3, fundo: NAVY, cor: '#FFFFFF', inicio: 0.5 });
-      if (tem(c.texto)) tiras('txt', c.texto, 660, y + 8, { tam: 32, min: 22, maxW: 560, maxL: 3, fundo: '#FFFFFF', cor: NAVY, inicio: 1.0, peso: 400 });
+      const y = tiras('tit', c.titulo, 660, 240, { tam: 58, min: 34, maxW: 560, maxL: 3, fundo: P.tit.fundo, cor: P.tit.cor, inicio: 0.5 });
+      if (tem(c.texto)) tiras('txt', c.texto, 660, y + 8, { tam: 32, min: 22, maxW: 560, maxL: 3, fundo: P.txt.fundo, cor: P.txt.cor, inicio: 1.0, peso: 400 });
     },
     frase(c) {
       fundo(S.A);
@@ -868,7 +904,9 @@
     ilustracao(c) {
       const im = imgDe(c.imagem);
       const temImg = pronta(im);
-      fundo(temImg ? NAVY2 : CLARO);
+      const P = pal();
+      fundo(temImg ? NAVY2 : P.bg);
+      if (!temImg) motivo(P);
       const p = prog(0, 0.6);
       if (temImg) {
         const w = 700, h = 450;
@@ -882,13 +920,12 @@
           g.restore();
         });
       } else {
-        selo(380, 330, 230, S.A, volta(p), 'bolaI', 31);
+        selo(380, 330, 230, P.selo, volta(p), 'bolaI', 31);
         const fig = c.figura || S.anim.figura || 'pessoa';
         if (p > 0.3) figura(fig, 380, 545, fig === 'cobra' ? 0.95 : fig === 'arvore' ? 0.85 : fig === 'caminhao' ? 0.95 : 0.82, S.lt, 'figI');
       }
-      const escuroFundo = temImg;
-      const y = tiras('tit', c.titulo, 790, 210, { tam: 54, min: 32, maxW: 440, maxL: 3, fundo: escuroFundo ? CREME : NAVY, cor: escuroFundo ? NAVY : '#FFFFFF', inicio: 0.5 });
-      if (tem(c.texto)) tiras('txt', c.texto, 790, y + 8, { tam: 30, min: 22, maxW: 440, maxL: 4, fundo: escuroFundo ? S.A : '#FFFFFF', cor: escuroFundo ? S.sobre : NAVY, inicio: 0.95, peso: 400 });
+      const y = tiras('tit', c.titulo, 790, 210, { tam: 54, min: 32, maxW: 440, maxL: 3, fundo: temImg ? CREME : P.tit.fundo, cor: temImg ? NAVY : P.tit.cor, inicio: 0.5 });
+      if (tem(c.texto)) tiras('txt', c.texto, 790, y + 8, { tam: 30, min: 22, maxW: 440, maxL: 4, fundo: temImg ? S.A : P.txt.fundo, cor: temImg ? S.sobre : P.txt.cor, inicio: 0.95, peso: 400 });
     }
   };
 
@@ -957,6 +994,27 @@
       g.restore();
     });
   }
+  /* texto que a narração e a legenda usam para cada cena */
+  D.textoCena = function (c) {
+    if (tem(c.fala)) return String(c.fala).trim();
+    return [c.titulo, c.texto].filter(tem).join('. ').trim();
+  };
+  /* legenda na parte de baixo, sincronizada com a cena */
+  function legenda(c) {
+    const txt = D.textoCena(c); if (!tem(txt)) return;
+    const g = S.ctx, fs = S.vert ? 40 : 29, pad = S.vert ? 56 : 60, maxW = W - pad * 2;
+    g.save(); g.font = `700 ${fs}px ${FONTE}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const palavras = txt.split(/\s+/), linhas = []; let ln = '';
+    palavras.forEach((p) => { const t = ln ? ln + ' ' + p : p; if (g.measureText(t).width > maxW && ln) { linhas.push(ln); ln = p; } else ln = t; });
+    if (ln) linhas.push(ln);
+    const ls = linhas.slice(0, 2);
+    if (linhas.length > 2) ls[1] = ls[1].replace(/\s+\S*$/, '') + '…';
+    const bh = ls.length * fs * 1.25 + 26, by = (S.vert ? H - 440 - bh : H - 20 - bh);
+    g.fillStyle = 'rgba(10,37,64,.82)'; rr(g, pad - 20, by, W - (pad - 20) * 2, bh, 16); g.fill();
+    g.fillStyle = '#FFFFFF';
+    ls.forEach((l, k) => g.fillText(l, W / 2, by + 13 + (k + 0.5) * fs * 1.25));
+    g.restore();
+  }
   D.desenharAnim = function (ctx, a, t) {
     [W, H] = D.tamanhoAnim(a);
     const est = D.ESTILOS_ANIM[a.estilo] ? a.estilo : 'papel';
@@ -975,7 +1033,7 @@
     const alvo = filtro ? offscreen(Math.round(W * K), Math.round(H * K)).getContext('2d') : ctx;
     alvo.setTransform(K, 0, 0, K, 0, 0);
     alvo.imageSmoothingQuality = 'high';
-    S = { ctx: alvo, lt: t - acc, d, fi: Math.floor(t * PASSO), A, sobre: D.onAccent(A), anim: a, vert: a.formato === 'vertical', estilo: est, plano: !['papel', 'caderno'].includes(est), cena };
+    S = { ctx: alvo, lt: t - acc, d, fi: Math.floor(t * PASSO), A, sobre: D.onAccent(A), anim: a, vert: a.formato === 'vertical', estilo: est, plano: !['papel', 'caderno'].includes(est), cena, idx: i };
     alvo.save();
     alvo.clearRect(0, 0, W, H);
     if (est === 'tipografia') cenaTipografia(cena, i);
@@ -985,9 +1043,19 @@
     // transição: folha de papel que entra e sai
     const T = 0.45;
     const folha = (x) => papel('folha' + i, x, H / 2, -0.02, 1, (g) => { g.fillStyle = A; rasgado(g, W + 160, H + 120, 900 + i, 10); g.fill(); g.fillStyle = NAVY2; rasgado(g, W + 160, 26, 910 + i, 4); g.save(); g.translate(0, 0); g.fill(); g.restore(); });
-    if (i > 0 && S.lt < T) folha(W / 2 + sai(clamp(S.lt / T)) * (W + 200));
-    if (i < cenas.length - 1 && S.lt > d - T) folha(-W / 2 - 200 + sai(clamp((S.lt - (d - T)) / T)) * (W + 200));
+    if (a.transicao !== 'fade') {
+      if (i > 0 && S.lt < T) folha(W / 2 + sai(clamp(S.lt / T)) * (W + 200));
+      if (i < cenas.length - 1 && S.lt > d - T) folha(-W / 2 - 200 + sai(clamp((S.lt - (d - T)) / T)) * (W + 200));
+    }
+    if (a.legendas) legenda(cena);
     grao();
+    // transição suave (fade): escurece no comecinho e no fim de cada cena
+    if (a.transicao === 'fade') {
+      const Tf = 0.4; let op = 0;
+      if (i > 0 && S.lt < Tf) op = 1 - S.lt / Tf;
+      else if (i < cenas.length - 1 && S.lt > d - Tf) op = (S.lt - (d - Tf)) / Tf;
+      if (op > 0) { alvo.globalAlpha = op; alvo.fillStyle = NAVY2; alvo.fillRect(0, 0, W, H); alvo.globalAlpha = 1; }
+    }
     alvo.restore();
     if (filtro) {
       const off = telaOff;
@@ -1043,21 +1111,32 @@
   D.gravarVideo = async function (a, canvas, aoProgresso, sinal, qualidade) {
     await D.prepararAnim(a);
     const total = D.duracaoAnim(a);
-    let audioCtx = null, fonteAudio = null, destino = null;
-    if (a.musica) {
+    let audioCtx = null, destino = null; const fontes = [];
+    if (a.musica || a.narracao) {
       try {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const buf = await (await fetch(a.musica)).arrayBuffer();
-        const dec = await audioCtx.decodeAudioData(buf);
         destino = audioCtx.createMediaStreamDestination();
-        const ganho = audioCtx.createGain();
-        ganho.gain.value = a.volume == null ? 0.8 : +a.volume;
-        fonteAudio = audioCtx.createBufferSource(); fonteAudio.buffer = dec; fonteAudio.loop = true;
-        fonteAudio.connect(ganho); ganho.connect(destino);
-        const fimFade = audioCtx.currentTime + total;
-        ganho.gain.setValueAtTime(ganho.gain.value, Math.max(audioCtx.currentTime, fimFade - 1.5));
-        ganho.gain.linearRampToValueAtTime(0.0001, fimFade);
-      } catch (e) { console.warn('música não carregou', e); audioCtx = null; destino = null; }
+        const temNarr = !!a.narracao;
+        const carregar = async (src) => audioCtx.decodeAudioData(await (await fetch(src)).arrayBuffer());
+        if (a.musica) {
+          const dec = await carregar(a.musica);
+          const ganho = audioCtx.createGain();
+          const vol = (a.volume == null ? 0.8 : +a.volume) * (temNarr ? 0.4 : 1); // abaixa a música sob a narração
+          ganho.gain.value = vol;
+          const f = audioCtx.createBufferSource(); f.buffer = dec; f.loop = true; f.connect(ganho); ganho.connect(destino);
+          const fimFade = audioCtx.currentTime + total;
+          ganho.gain.setValueAtTime(vol, Math.max(audioCtx.currentTime, fimFade - 1.5));
+          ganho.gain.linearRampToValueAtTime(0.0001, fimFade);
+          fontes.push(f);
+        }
+        if (a.narracao) {
+          const dec = await carregar(a.narracao);
+          const ganho = audioCtx.createGain(); ganho.gain.value = a.volNarr == null ? 1 : +a.volNarr;
+          const f = audioCtx.createBufferSource(); f.buffer = dec; f.connect(ganho); ganho.connect(destino);
+          fontes.push(f);
+        }
+        if (!fontes.length) { audioCtx.close(); audioCtx = null; destino = null; }
+      } catch (e) { console.warn('áudio não carregou', e); if (audioCtx) try { audioCtx.close(); } catch (er) { /* ok */ } audioCtx = null; destino = null; }
     }
     const fmt = D.formatoVideo(!!destino);
     if (!fmt) throw new Error('Este navegador não grava vídeo. Use o Chrome ou o Edge atualizados.');
@@ -1073,7 +1152,7 @@
     D.desenharAnim(ctx, a, 0);
     const fim = new Promise((res) => { rec.onstop = res; });
     rec.start(500);
-    if (fonteAudio) { if (audioCtx.state === 'suspended') await audioCtx.resume(); fonteAudio.start(); }
+    if (fontes.length) { if (audioCtx.state === "suspended") await audioCtx.resume(); fontes.forEach((f) => { try { f.start(); } catch (e) {} }); }
     const t0 = performance.now();
     await new Promise((res) => {
       const passo = () => {
@@ -1088,7 +1167,7 @@
     await new Promise((r) => setTimeout(r, 250));
     rec.stop();
     await fim;
-    if (fonteAudio) try { fonteAudio.stop(); } catch (e) { /* ok */ }
+    fontes.forEach((f) => { try { f.stop(); } catch (e) {} });
     if (audioCtx) audioCtx.close();
     fluxo.getTracks().forEach((tr) => tr.stop());
     canvas.width = origW; canvas.height = origH;

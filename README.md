@@ -239,3 +239,24 @@ Menu **🔎 Pesquisa**: um chat para perguntar qualquer coisa.
 - **Sem internet:** responde com a base do Assistente SSMA.
 
 Os botões **Virar DSS** e **Virar apresentação** transformam a resposta em slides. Também há atalhos para pesquisar no Perplexity, no ChatGPT, no Google (Modo IA) e no Google Acadêmico.
+
+
+## 🎲 Visual ilimitado (variação por sorteio)
+
+Cada vídeo tem uma "semente" que sorteia cores, fundos e enfeites para cada cena. Assim, o mesmo tema nunca fica igual e as cenas seguidas não se repetem.
+
+No editor de animação, o botão **🎲 Variar visual** sorteia um visual novo (mantendo o texto). Pode clicar quantas vezes quiser até gostar. Gerar o vídeo de novo também dá um visual diferente.
+
+Observação: os desenhos feitos por código (como o cachorro) têm sempre o mesmo traço. Para imagens realmente diferentes a cada vez, use a **IA de imagem** (botão ✨ nas cenas e nos slides) ou envie suas próprias fotos pela galeria — aí dá para recortar e tirar o fundo.
+
+## 🤖 IA do site: 5 IAs em fila
+
+A "IA do site" testa 5 IAs grátis em sequência (GPT, Mistral, Llama, DeepSeek e Qwen), sem chave. Se uma estiver ocupada, passa para a próxima sozinha. Se todas falharem, o Assistente SSMA assume, então nunca trava.
+
+## 🎬 Mais recursos do vídeo
+
+No editor de animação:
+- **🔊 Narração:** a voz lê o texto das cenas. Escolha a voz e clique em **Gerar narração**. O tempo do vídeo se ajusta à voz, e a música abaixa sozinha por baixo. Precisa de internet.
+- **💬 Legenda na tela:** mostra o texto da cena numa faixa embaixo, como nos vídeos de redes sociais.
+- **Transição entre cenas:** folha de papel ou suave (escurece).
+- **Mais músicas:** agora com épico, suspense, alegre e foco, além das anteriores.

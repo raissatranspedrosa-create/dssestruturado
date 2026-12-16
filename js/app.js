@@ -1625,9 +1625,15 @@ ${anims.length ? `<div class="galeria">${anims.map((a) => `<div class="gcard" da
     processarDesenhosAnim();
   }
 
+  function duracaoAudio(src) {
+    return new Promise((res) => { const a = new Audio(); a.preload = 'metadata'; a.onloadedmetadata = () => res(isFinite(a.duration) ? a.duration : 0); a.onerror = () => res(0); a.src = src; });
+  }
   function prepararAudio() {
     if (an.audio) { an.audio.pause(); an.audio = null; }
-    if (an.a.musica) { an.audio = new Audio(an.a.musica); an.audio.loop = true; an.audio.volume = +an.a.volume || 0.8; }
+    if (an.narr) { an.narr.pause(); an.narr = null; }
+    const temNarr = !!an.a.narracao;
+    if (an.a.musica) { an.audio = new Audio(an.a.musica); an.audio.loop = true; an.audio.volume = (+an.a.volume || 0.8) * (temNarr ? 0.4 : 1); }
+    if (temNarr) { an.narr = new Audio(an.a.narracao); an.narr.volume = an.a.volNarr == null ? 1 : +an.a.volNarr; }
   }
 
   /* ===== fundo e imagens da cena (estilo Canva) ===== */
@@ -1696,9 +1702,12 @@ ${F.inp('Duração da cena (segundos)', 'c:duracao', c.duracao, { type: 'number'
 ${F.inp('Tema', 'a:tema', a.tema, { attr: 'maxlength="90"' })}
 <div class="linha2">${F.sel('Formato', 'a:formato', { horizontal: 'Horizontal 16:9 (1280 × 720)', vertical: 'Vertical / Reels 9:16 (1080 × 1920)' }, a.formato, { rr: 1 })}
 ${F.sel('Estilo da arte', 'a:estilo', Object.fromEntries(Object.entries(D.ESTILOS_ANIM).map(([k, e]) => [k, e.nome])), a.estilo, { rr: 1 })}</div>
+<div class="linha2">${F.sel('Transição entre cenas', 'a:transicao', { folha: 'Folha de papel', fade: 'Suave (escurece)' }, a.transicao, { rr: 1 })}
+<label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" data-b="a:legendas" ${a.legendas ? 'checked' : ''}> 💬 Mostrar legenda na tela</label></div>
 <div class="f up"><span>Logo</span><div class="up-row">${a.logo ? `<img class="up-mini" src="${a.logo}" alt="">` : '<div class="up-mini vazio">sem logo</div>'}
 <label class="btn sec pq">Enviar…<input type="file" hidden accept="image/*" data-logo-an="1"></label>${a.logo ? '<button class="btn link pq" data-act="rm-logo-an">Remover</button>' : ''}</div>
-<label class="chk"><input type="checkbox" data-b="a:logoTodas" ${a.logoTodas ? 'checked' : ''}> Logo em todas as cenas (e grande no encerramento)</label></div>
+<label class="chk"><input type="checkbox" data-b="a:logoTodas" ${a.logoTodas ? 'checked' : ''}> Logo em todas as cenas (e grande no encerramento)</label>
+<div class="acoes" style="margin-top:4px"><button class="btn sec pq" data-act="variar-visual" type="button">🎲 Variar visual</button><small class="dica" style="margin:0">Sorteia cores, fundos e layout novos, mantendo o texto. Clique quantas vezes quiser.</small></div></div>
 ${htmlFundo('a', a)}
 <div class="f"><span>Cor de destaque</span><div class="cor-row"><input type="color" data-b="a:cor" value="${esc(a.cor || '#FF5800')}"><button class="btn link pq" data-act="cor-padrao">Voltar ao laranja</button></div></div>
 ${F.sel('Figura do tema (abertura, encerramento e cenas sem desenho)', 'a:figura', D.FIGURAS_NOMES, a.figura || 'caminhao')}
@@ -1707,7 +1716,10 @@ ${F.sel('Duração total', 'a:duracaoAlvo', Object.assign({ '': `Atual: ${mmss(t
 <label class="btn sec pq">Enviar…<input type="file" hidden accept="audio/*" data-musica="1"></label>${a.musica ? '<button class="btn link pq" data-act="rm-musica">Remover</button>' : ''}</div>
 <div class="acoes" style="margin-top:8px"><select id="an-musica-pronta">${Object.entries(D.MUSICAS).map(([k, m]) => `<option value="${k}">🎵 ${esc(m.nome)}</option>`).join('')}</select><button class="btn sec pq" data-act="musica-pronta" type="button">Usar música pronta</button></div>
 ${LINKS_MUSICA}
-${a.musica ? `<label class="f"><span>Volume</span><input type="range" min="0" max="1" step="0.05" data-b="a:volume" value="${esc(a.volume)}"></label>` : '<small>MP3 ou outro áudio seu, com direito de uso. Toca em volta e some no final.</small>'}</div>
+${a.musica ? `<label class="f"><span>Volume da música</span><input type="range" min="0" max="1" step="0.05" data-b="a:volume" value="${esc(a.volume)}"></label>` : '<small>MP3 ou outro áudio seu, com direito de uso. Toca em volta e some no final.</small>'}
+<div class="narr-bloco"><span class="narr-tit">🔊 Narração (voz lê o texto das cenas)</span>
+<div class="acoes"><select id="an-voz">${Object.entries(D.VOZES_NARR).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select><button class="btn sec pq" data-act="gerar-narracao" type="button">Gerar narração</button>${a.narracao ? '<button class="btn link pq" data-act="rm-narracao" type="button">Remover</button>' : ''}</div>
+${a.narracao ? `<span class="musica-nome">🎙️ ${esc(a.narracaoNome || 'narração')}</span><label class="f"><span>Volume da narração</span><input type="range" min="0" max="1" step="0.05" data-b="a:volNarr" value="${esc(a.volNarr)}"></label>` : '<small>Precisa de internet. A voz lê o texto, o vídeo ajusta o tempo, e a música abaixa sozinha por baixo da voz.</small>'}</div></div>
 <h3>Cenas <small class="c-cinza">${a.cenas.length} cenas · ${mmss(totalAn())}</small></h3>
 <div class="sl-lista">${lista}</div>
 <div class="sl-add"><select id="an-add">${Object.entries(M).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select><button class="btn pq" data-act="add" ${a.cenas.length >= D.LIMITE_CENAS ? 'disabled' : ''}>+ Cena</button></div>
@@ -1739,6 +1751,7 @@ ${campos}</div>`;
     an.tocando = true; an.base = performance.now() - an.t * 1000;
     $('#an-play').textContent = '❚❚ Pausar';
     if (an.audio) { try { an.audio.currentTime = an.t % (an.audio.duration || 1e9); } catch (e) { /* ok */ } an.audio.play().catch(() => {}); }
+    if (an.narr) { try { an.narr.currentTime = Math.min(an.t, (an.narr.duration || 1e9) - 0.05); } catch (e) { /* ok */ } an.narr.play().catch(() => {}); }
     const passo = () => {
       if (!an.tocando) return;
       an.t = (performance.now() - an.base) / 1000;
@@ -1751,6 +1764,7 @@ ${campos}</div>`;
   function pausarAn() {
     an.tocando = false; cancelAnimationFrame(an.raf);
     if (an.audio) an.audio.pause();
+    if (an.narr) an.narr.pause();
     const b = $('#an-play'); if (b) b.textContent = '▶ Play';
   }
   function irParaCena(k) { an.t = inicioCena(k) + Math.min(1.6, Math.max(1, +an.a.cenas[k].duracao || 0) - 0.5); quadro(); }
@@ -1831,7 +1845,8 @@ ${campos}</div>`;
       const o = esc0 === 'a' ? an.a : an.a.cenas[an.sel];
       let v = e.target.value;
       if (k === 'duracao') { if (v === '') return; v = Math.max(1, Math.min(30, Math.round(+v) || 1)); }
-      if (k === 'volume') { v = +v; if (an.audio) an.audio.volume = v; }
+      if (k === 'volume') { v = +v; if (an.audio) an.audio.volume = v * (an.a.narracao ? 0.4 : 1); }
+      if (k === 'volNarr') { v = +v; if (an.narr) an.narr.volume = v; }
       if (e.target.type === 'checkbox') v = e.target.checked;
       o[k] = v;
       if (k === 'formato') { const cv = $('#an-canvas'), [w, h] = D.tamanhoAnim(an.a); cv.width = w; cv.height = h; cv.parentElement.classList.toggle('vertical', v === 'vertical'); }
@@ -1910,8 +1925,25 @@ ${campos}</div>`;
         case 'add-icone': { const c = a.cenas[an.sel]; c.camadas = c.camadas || []; c.camadas.push({ icone: $('#an-icone-add').value, cor: a.cor || '#FF5800', x: 0.75, y: 0.3, w: 0.22, rot: 0, entrada: 'pop', mov: '' }); an.cam = c.camadas.length - 1; await D.prepararAnim(a); mudouAn(true); return; }
         case 'cam-del': { const c = a.cenas[an.sel]; c.camadas.splice(i, 1); an.cam = -1; mudouAn(true); return; }
         case 'cam-frente': { const c = a.cenas[an.sel]; const [l] = c.camadas.splice(i, 1); c.camadas.push(l); an.cam = c.camadas.length - 1; mudouAn(true); return; }
+        case 'variar-visual': { let s; do { s = Math.floor(Math.random() * 1e9); } while (s === a.semente); a.semente = s; quadro(); mudouAn(false); toast('Visual novo! Clique de novo para outro.'); return; }
         case 'rm-logo-an': a.logo = ''; await D.prepararAnim(a); mudouAn(true); return;
         case 'rm-musica': a.musica = ''; a.musicaNome = ''; prepararAudio(); mudouAn(true); return;
+        case 'rm-narracao': a.narracao = ''; a.narracaoNome = ''; prepararAudio(); mudouAn(true); return;
+        case 'gerar-narracao': {
+          pausarAn();
+          const voz = $('#an-voz') ? $('#an-voz').value : 'nova';
+          const oc = ocupado('Gerando a narração… (precisa de internet)');
+          try {
+            const n = await D.gerarNarracao(a, oc.sinal, voz);
+            a.narracao = n.url; a.narracaoNome = n.nome;
+            // ajusta o tempo do vídeo para caber a narração
+            const dur = await duracaoAudio(n.url);
+            if (dur > 2) D.ajustarDuracaoAnim(a, Math.ceil(dur + 0.8));
+            prepararAudio(); mudouAn(true);
+            toast('Narração pronta! Aperte ▶ Play para ouvir. O tempo do vídeo foi ajustado à voz.', '', 7000);
+          } catch (err) { toast(err.message || 'Não consegui gerar a narração.', 'erro', 8000); } finally { oc.fim(); }
+          return;
+        }
         case 'json': await salvarAn(); baixar(`Animacao_${slug(a.tema)}.json`, new Blob([JSON.stringify(a)], { type: 'application/json' })); return;
         case 'exportar': exportarVideo(); return;
         case 'cancelar-grav': if (an.gravando) an.gravando.cancelado = true; return;
@@ -2285,7 +2317,11 @@ ${linksImagens('')}
     alerta: { nome: 'Tensão / alerta', bpm: 118, tom: 9, menor: true, prog: [0, 0, 5, 4], bateria: 'tensa', lead: 'pulso' },
     pixel: { nome: 'Videogame 8-bit', bpm: 140, tom: 0, menor: false, prog: [0, 5, 3, 4], bateria: 'chip', lead: 'chip' },
     motivacional: { nome: 'Motivacional', bpm: 100, tom: 7, menor: false, prog: [0, 5, 3, 4], bateria: 'palmas', lead: 'piano' },
-    lofi: { nome: 'Lo-fi tranquilo', bpm: 84, tom: 5, menor: false, prog: [1, 4, 0, 5], bateria: 'lofi', lead: 'piano' }
+    lofi: { nome: 'Lo-fi tranquilo', bpm: 84, tom: 5, menor: false, prog: [1, 4, 0, 5], bateria: 'lofi', lead: 'piano' },
+    epico: { nome: 'Épico / marcante', bpm: 92, tom: 2, menor: true, prog: [0, 5, 3, 4], bateria: 'tensa', lead: 'pulso' },
+    suspense: { nome: 'Suspense', bpm: 70, tom: 9, menor: true, prog: [0, 0, 1, 0], bateria: 'nenhuma', lead: 'pulso' },
+    alegre: { nome: 'Alegre / leve', bpm: 124, tom: 0, menor: false, prog: [0, 3, 4, 0], bateria: 'palmas', lead: 'pluck' },
+    foco: { nome: 'Foco / neutro', bpm: 96, tom: 7, menor: false, prog: [0, 4, 5, 4], bateria: 'pop', lead: 'pluck' }
   };
   function wav(buf) {
     const ch = buf.numberOfChannels, sr = buf.sampleRate, n = buf.length, dados = new DataView(new ArrayBuffer(44 + n * ch * 2));
