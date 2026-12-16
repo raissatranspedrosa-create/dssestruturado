@@ -220,7 +220,12 @@ ${v ? `<button class="btn link pq" data-act="rm-img" data-b="${b}">Remover</butt
     return { sinal: ctrl.signal, fim: () => { el.remove(); D.iaProgresso = null; } };
   }
   function erroIA(e) {
-    if (e && e.semChave) { toast('Configure a IA primeiro: cole a sua chave de API.', 'aviso', 5000); location.hash = '#/ia'; return; }
+    if (e && e.semChave) {
+      const ch = document.querySelector('#ia-chave');
+      toast('Cole a chave de API da IA escolhida, ou escolha a “IA do site” (não precisa de chave).', 'aviso', 6000);
+      if (ch) ch.focus(); else location.hash = '#/ia';
+      return;
+    }
     if (e && /Cancelado/.test(e.message)) { toast('Cancelado.'); return; }
     toast((e && e.message) || 'A IA não respondeu.', 'erro', 9000);
   }
@@ -255,6 +260,52 @@ ${v ? `<button class="btn link pq" data-act="rm-img" data-b="${b}">Remover</butt
     } catch (err) { erroIA(err); } finally { oc.fim(); }
   }
 
+  /* ================= ESCOLHA DA IA NA PRÓPRIA PÁGINA ================= */
+  const DICA_IA = {
+    site: 'Grátis e sem chave. Sem internet, o Assistente SSMA do site assume na hora.',
+    offline: 'Funciona sem internet, na hora e sem limite (temas de segurança da base do site).',
+    navegador: 'Experimental: baixa a IA no navegador; precisa de PC com placa de vídeo.',
+    ollama: 'Precisa do Ollama instalado e aberto no seu computador.',
+    lmstudio: 'Precisa do LM Studio aberto, com o servidor ligado.'
+  };
+  function seletorIA() {
+    const c = D.iaConfig();
+    const P = D.IA_PROVEDORES[c.provedor] || {};
+    return `<div class="ia-escolha" id="ia-escolha">
+<label class="f mini ia-prov"><span>IA (grátis, sem chave)</span><select id="ia-prov">${Object.entries(D.IA_PROVEDORES).filter(([k]) => ['site', 'offline'].includes(k) || k === c.provedor).map(([k, v]) => `<option value="${k}"${k === c.provedor ? ' selected' : ''}>${esc(v.nome.replace(/^⭐\s*/, ''))}</option>`).join('')}</select></label>
+${P.semChave ? '' : `<label class="f mini ia-chave"><span>Chave de API ${P.site ? `<a href="${P.site}" target="_blank" rel="noopener">(pegar chave)</a>` : ''}</span><input type="password" id="ia-chave" value="${esc(c.chave)}" placeholder="Cole aqui a chave" autocomplete="off" spellcheck="false"></label>`}
+${P.urlEditavel ? `<label class="f mini ia-url"><span>Endereço</span><input id="ia-url" value="${esc(c.url || P.url || '')}" placeholder="https://…/v1/chat/completions"></label>` : ''}
+${P.tipo === 'openai' && !P.modelo ? `<label class="f mini"><span>Modelo</span><input id="ia-modelo" value="${esc(c.modelo)}" placeholder="nome do modelo"></label>` : ''}
+<small class="ia-dica-linha">${esc(DICA_IA[c.provedor] || (P.semChave ? '' : 'A chave fica salva só neste navegador.'))}</small>
+</div>`;
+  }
+  function ligarSeletorIA(raiz) {
+    const box = $('#ia-escolha', raiz);
+    if (!box) return;
+    const redesenhar = () => { box.outerHTML = seletorIA(); ligarSeletorIA(raiz); };
+    $('#ia-prov', box).addEventListener('change', (e) => {
+      const prov = e.target.value;
+      D.iaSalvarConfig({ provedor: prov, chave: D.chaveDe(prov), modelo: '', url: '' });
+      redesenhar();
+      toast('IA trocada para: ' + D.IA_PROVEDORES[prov].nome.replace(/^⭐\s*/, ''));
+    });
+    const salvar = () => {
+      const o = { provedor: D.iaConfig().provedor };
+      const ch = $('#ia-chave', box); o.chave = ch ? ch.value.trim() : D.chaveDe(o.provedor);
+      const u = $('#ia-url', box); if (u) o.url = u.value.trim();
+      const m = $('#ia-modelo', box); if (m) o.modelo = m.value.trim();
+      D.iaSalvarConfig(o);
+    };
+    ['#ia-chave', '#ia-url', '#ia-modelo'].forEach((sel) => { const el = $(sel, box); if (el) el.addEventListener('input', salvar); });
+  }
+  function iaFaltaChave(raiz) {
+    if (D.iaPronta()) return false;
+    const ch = $('#ia-chave', raiz);
+    toast('Cole a chave de API da IA escolhida, ou escolha a “IA do site” (não precisa de chave).', 'aviso', 6000);
+    if (ch) ch.focus();
+    return true;
+  }
+
   /* ================= TELA: CONFIGURAR IA ================= */
   const temasHTML = () => `<h3>Temas que o Assistente SSMA já sabe escrever (${D.temasConhecidos().length})</h3><div class="temas-lista">${D.temasConhecidos().map((t) => `<span>${esc(t)}</span>`).join('')}</div>`;
   function telaIA() {
@@ -271,9 +322,11 @@ ${v ? `<button class="btn link pq" data-act="rm-img" data-b="${b}">Remover</butt
     const img = D.IA_IMAGEM[c.img] ? c.img : 'gemini';
     app.innerHTML = `<div class="pagina"><section class="painel" style="max-width:860px">
 <h2>✨ Configurar a IA</h2>
-<p class="sub">Com a IA ligada, o site escreve a DSS, a apresentação, as falas, o quiz e as cenas a partir do tema que você pedir, e também cria imagens. As chaves ficam salvas <b>só neste navegador</b>.</p>
+<p class="sub">O site já vem com IA <b>grátis e sem chave</b>: não precisa configurar nada. Esta página é só para opções avançadas.</p>
 <form id="form-ia" class="grade">
-${F.sel('Serviço de IA para textos', 'provedor', Object.fromEntries(Object.entries(D.IA_PROVEDORES).map(([k, v]) => [k, v.nome])), c.provedor)}
+<label class="f"><span>Serviço de IA para textos</span><select data-b="provedor">
+<optgroup label="Grátis e sem chave">${['site', 'offline'].map((k) => `<option value="${k}"${k === c.provedor ? ' selected' : ''}>${esc(D.IA_PROVEDORES[k].nome)}</option>`).join('')}</optgroup>
+<optgroup label="Avançado (instalar no PC ou usar chave própria)">${Object.entries(D.IA_PROVEDORES).filter(([k]) => !['site', 'offline'].includes(k)).map(([k, v]) => `<option value="${k}"${k === c.provedor ? ' selected' : ''}>${esc(v.nome)}</option>`).join('')}</optgroup></select></label>
 ${P.semChave ? '' : `<label class="f"><span>Chave de API</span><input type="password" data-b="chave" value="${esc(c.chave)}" placeholder="Cole aqui a sua chave" autocomplete="off" spellcheck="false"></label>`}
 ${P.urlEditavel ? F.inp('Endereço (URL)', 'url', c.url || P.url, { ph: 'https://…/v1/chat/completions' }) : ''}
 ${P.modelos ? F.sel('Modelo', 'modelo', P.modelos, c.modelo || P.modelo) : F.inp(`Modelo${P.modelo ? ' (opcional, vazio = ' + P.modelo + ')' : ''}`, 'modelo', c.modelo, { ph: P.modelo || P.dicaModelo || 'nome do modelo' })}
@@ -281,7 +334,9 @@ ${P.modelos ? F.sel('Modelo', 'modelo', P.modelos, c.modelo || P.modelo) : F.inp
 <div id="ia-status"></div>
 <div class="como-chave">${ajuda}</div>
 <h3 class="sep">Imagens com IA (estilo Dreamina)</h3>
-${F.sel('Serviço de imagens', 'img', Object.fromEntries(Object.entries(D.IA_IMAGEM).map(([k, v]) => [k, v.nome])), img)}
+<label class="f"><span>Serviço de imagens</span><select data-b="img">
+<optgroup label="Grátis e sem chave"><option value="site"${img === 'site' ? ' selected' : ''}>${esc(D.IA_IMAGEM.site.nome)}</option><option value="nenhum"${img === 'nenhum' ? ' selected' : ''}>${esc(D.IA_IMAGEM.nenhum.nome)}</option></optgroup>
+<optgroup label="Avançado (chave própria)">${['gemini', 'openai'].map((k) => `<option value="${k}"${k === img ? ' selected' : ''}>${esc(D.IA_IMAGEM[k].nome)}</option>`).join('')}</optgroup></select></label>
 ${img === 'nenhum' || img === 'site' ? (img === 'site' ? '<small class="dica">Grátis e sem chave; quando o serviço está ocupado, pode demorar ou pedir para tentar de novo em alguns segundos.</small>' : '') : `${img !== c.provedor ? `<label class="f"><span>Chave de API de ${img === 'openai' ? 'OpenAI' : 'Google Gemini'}</span><input type="password" data-b="chaveImg" value="${esc(D.chaveDe(img))}" placeholder="Cole aqui a chave para imagens" autocomplete="off"></label>` : '<small class="dica">Usa a mesma chave de cima.</small>'}
 ${F.inp('Modelo de imagem (opcional, vazio = ' + D.IA_IMAGEM[img].modelo + ')', 'imgModelo', c.imgModelo, { ph: D.IA_IMAGEM[img].modelo })}
 <small class="dica">${img === 'site' ? 'Grátis e sem chave; quando o serviço está ocupado, pode demorar ou pedir para tentar de novo em alguns segundos.' : 'No Gemini gratuito pode exigir ativar o faturamento; na OpenAI é pago por imagem.'}</small>`}
@@ -355,8 +410,9 @@ ${F.inp('Modelo de imagem (opcional, vazio = ' + D.IA_IMAGEM[img].modelo + ')', 
     <span class="ia-livre" hidden>${F.sel('Visual', 'visual', visualOpcoes(), 'auto', { cls: 'mini' })}</span>
     ${F.inp('Nº de slides', 'qtd', '', { type: 'number', ph: 'auto', cls: 'mini', attr: 'min="3" max="60"' })}
   </div>
+  ${seletorIA()}
   <div class="acoes"><button class="btn grande" type="submit">✨ Gerar com IA</button>
-  <span class="dica">Usando: <b>${esc((D.IA_PROVEDORES[D.iaConfig().provedor] || {}).nome || '')}</b> · <a href="#/ia">trocar</a><br>A IA escreve tudo; você revisa e coloca os números reais.</span></div>
+  <span class="dica">A IA escreve tudo; você revisa e coloca os números reais.</span></div>
   </form>
 </section>
 
@@ -414,6 +470,7 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
 
     /* ---- IA ---- */
     const fi = $('#form-ia-gerar');
+    ligarSeletorIA(fi);
     fi.addEventListener('change', (e) => {
       if (e.target.name === 'ia-modo') { const l = e.target.value === 'livre'; $('.ia-livre', fi).hidden = !l; $('.ia-dss', fi).hidden = l; }
     });
@@ -421,7 +478,7 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
       e.preventDefault();
       const pedido = $('#ia-pedido').value.trim();
       if (pedido.length < 4) { toast('Descreva o tema que você quer.', 'erro'); return; }
-      if (!D.iaPronta()) { erroIA({ semChave: true }); return; }
+      if (iaFaltaChave(fi)) return;
       const g = (k) => $(`[data-b="${k}"]`, fi).value.trim();
       const modo = $('input[name=ia-modo]:checked', fi).value;
       const baseP = modo === 'livre'
@@ -1127,7 +1184,7 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
 <path d="M1240 120 C 1120 180, 1080 260, 1110 400 S 1220 520, 1260 540" fill="none" stroke="url(#cr1)" stroke-width="22" stroke-linecap="round" opacity=".85"/>
 <circle cx="1135" cy="70" r="3" fill="#fff" opacity=".8"/><circle cx="690" cy="40" r="2" fill="#fff" opacity=".5"/></svg><div class="eyebrow">✨ Criar com IA</div><h1>Descreva a animação. A IA monta as cenas.</h1>
 <form id="form-anim-ia"><textarea id="anim-pedido" rows="2" placeholder="Ex.: animação de 30 segundos sobre checklist antes de sair com o caminhão-tanque"></textarea>
-<div class="acoes" style="margin-top:12px"><button class="btn grande" type="submit">✨ Gerar cenas com IA</button>${D.iaPronta() ? '' : '<span class="dica">Primeiro, <a href="#/ia">configure a IA</a>.</span>'}</div></form></section>
+${seletorIA()}<div class="acoes" style="margin-top:14px"><button class="btn grande" type="submit">✨ Gerar cenas com IA</button></div></form></section>
 <section class="painel"><h2>Nova animação (manual)</h2>
 <form id="form-anim" class="grade" style="max-width:760px">
 ${F.inp('Tema *', 'tema', '', { ph: 'Ex.: Uso do cinto de segurança', attr: 'required maxlength="90"' })}
@@ -1142,11 +1199,12 @@ ${anims.length ? `<div class="galeria">${anims.map((a) => `<div class="gcard" da
 <div class="ginfo"><span class="tag">Animação</span><h3>${esc(a.tema || 'Sem tema')}</h3><p>${a.cenas.length} cenas · ${mmss(D.duracaoAnim(a))}<br><small>Alterada em ${esc(dataBR(a.atualizadoEm))}</small></p>
 <div class="gacoes"><a class="btn pq" href="#/anim/${esc(a.id)}">Abrir</a><button class="btn sec pq" data-act="dup">Duplicar</button><button class="btn sec pq" data-act="json">Baixar .json</button><button class="btn link pq perigo" data-act="apagar">Excluir</button></div></div></div>`).join('')}</div>` : '<div class="vazio">Nenhuma animação ainda.</div>'}
 </section></div>`;
+    ligarSeletorIA($('#form-anim-ia'));
     $('#form-anim-ia').addEventListener('submit', async (e) => {
       e.preventDefault();
       const pedido = $('#anim-pedido').value.trim();
       if (pedido.length < 4) { toast('Descreva a animação.', 'erro'); return; }
-      if (!D.iaPronta()) { erroIA({ semChave: true }); return; }
+      if (iaFaltaChave($('#form-anim-ia'))) return;
       const oc = ocupado('A IA está criando as cenas…');
       try {
         const r = await D.iaGerarCenas(pedido, oc.sinal);

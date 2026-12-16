@@ -26,7 +26,7 @@ No editor também tem:
 
 Na tela **Animação**, use **✨ Gerar cenas com IA**.
 
-**Outras IAs (opcional):** em **✨ IA** dá para trocar para Gemini, Groq, Mistral, OpenRouter, Claude, ChatGPT, DeepSeek, Ollama ou LM Studio. Só use essas se quiser; a IA do site não precisa de nada.
+**Escolha da IA:** fica na própria caixa “Criar com IA”, na tela inicial: **IA do site** ou **Assistente SSMA sem internet**, ambas grátis e sem chave. Opções avançadas (com chave ou programa instalado) ficam escondidas em **✨ IA** e não são necessárias.
 
 **Regras:** a IA nunca inventa números (indicadores ficam `[PREENCHER]`), e o site avisa se aparecer algum número no texto. **Revise sempre** antes de apresentar. Com a IA online, o pedido passa por um serviço público: não coloque dados pessoais ou sigilosos. Se quiser que nada saia do computador, escolha **“Assistente SSMA sem internet”** em **✨ IA**.
 
