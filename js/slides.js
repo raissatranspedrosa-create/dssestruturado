@@ -86,7 +86,17 @@
 <rect x="80" y="230" width="160" height="16" rx="8" fill="${v.acento}" opacity=".7"/>
 </svg>`;
   };
-  D.arte = (p) => (p.modo === 'livre' ? D.arteAbstrata(D.visual(p)) : D.arteEstrada(D.accent(p)));
+  D.figuraDoProjeto = (p) => p.figura || (D.figuraDoTema ? D.figuraDoTema([p.tema, p.objetivo, p.mensagem].join(' ')) : 'caminhao');
+  /* arte de fundo (sem foto): figura do tema, estrada (DSS de direção) ou formas abstratas */
+  D.arteUrl = function (p) {
+    const f = D.figuraDoProjeto(p);
+    const v = D.visual(p);
+    if (p.modo === 'livre' && ['pessoa', 'caminhao'].includes(f)) return { svg: D.arteAbstrata(v) };
+    if (p.modo !== 'livre' && f === 'caminhao') return { svg: D.arteEstrada(D.accent(p)) };
+    if (!D.arteFigura) return { svg: D.arteEstrada(D.accent(p)) };
+    return { img: D.arteFigura(f, v) };
+  };
+  D.arte = (p) => { const a = D.arteUrl(p); return a.svg || `<img src="${a.img}" alt="">`; };
   D.onAccent = function (hex) {
     const n = parseInt(hex.slice(1), 16);
     const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
@@ -130,7 +140,7 @@
 ${tem(p.subtitulo) ? `<div class="capa-tema ${fit(p.subtitulo, 50, 90)}">${txt(p.subtitulo)}</div>` : ''}
 <div class="capa-sem">${[p.autor, p.data].filter(tem).map(txt).join(' · ')}</div></div>`;
       }
-      return `<div class="capa-foto">${p.fotoCapa ? `<img src="${p.fotoCapa}" alt="">` : D.arteEstrada(D.accent(p))}</div>
+      return `<div class="capa-foto">${p.fotoCapa ? `<img src="${p.fotoCapa}" alt="">` : D.arte(p)}</div>
 <div class="capa-txt"><div class="s-mark"></div><div class="capa-kicker">${esc(D.TIPOS[p.tipo] || '')}</div>
 <h1 class="capa-title">DIÁLOGO DE<br>SEGURANÇA<br>SEMANAL</h1>
 <div class="capa-tema ${fit(p.tema, 34, 60)}">${val(p.tema)}</div>
@@ -238,7 +248,7 @@ ${tem(c.email) ? `<div class="end-linha">${D.icon('email')}<span>${txt(c.email)}
 <div class="end-contato"><div class="end-setor">${tem(c.setor) ? txt(c.setor) : 'SSMA Corporativo'}</div>
 <div class="end-linha">${D.icon('telefone')}<span>${val(c.telefone)}</span></div>
 <div class="end-linha">${D.icon('email')}<span>${val(c.email)}</span></div></div></div>
-<div class="end-arte">${D.arteEstrada(D.accent(p))}</div>`;
+<div class="end-arte">${D.arte(p)}</div>`;
     }
   };
 

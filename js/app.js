@@ -6,6 +6,7 @@
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
   const esc = D.esc;
+  const tem = (s) => s != null && String(s).trim() !== '';
   const app = $('#app');
 
   /* ================= ARMAZENAMENTO LOCAL (IndexedDB, com reserva no localStorage) ================= */
@@ -49,10 +50,12 @@
 
   /* ================= UTILIDADES ================= */
   function toast(msg, tipo, ms) {
+    let pilha = document.getElementById('toasts');
+    if (!pilha) { pilha = document.createElement('div'); pilha.id = 'toasts'; document.body.appendChild(pilha); }
     const t = document.createElement('div');
     t.className = 'toast ' + (tipo || '');
     t.textContent = msg;
-    document.body.appendChild(t);
+    pilha.appendChild(t);
     setTimeout(() => t.classList.add('vis'), 10);
     setTimeout(() => { t.classList.remove('vis'); setTimeout(() => t.remove(), 300); }, ms || 3200);
   }
@@ -168,6 +171,7 @@
       if (telaAtual === 'ia') return telaIA();
       if (telaAtual === 'animacao') return await telaAnimacao();
       if (telaAtual === 'anim') return await telaAnimEditor(id);
+      if (telaAtual === 'reels') return await telaReels(id);
       return await telaInicio(id);
     } catch (e) {
       console.error(e);
@@ -405,10 +409,13 @@ ${F.inp('Modelo de imagem (opcional, vazio = ' + D.IA_IMAGEM[img].modelo + ')', 
   <form id="form-ia-gerar">
   <textarea id="ia-pedido" rows="3" placeholder="Ex.: DSS sobre fadiga ao volante para motoristas de carga perigosa, foco em pausas e sinais de sono.&#10;Ex.: Treinamento de 12 slides sobre uso correto de EPI para novos ajudantes."></textarea>
   <div class="ia-opcoes">
-    <div class="seg"><label><input type="radio" name="ia-modo" value="dss" checked><span>DSS</span></label><label><input type="radio" name="ia-modo" value="livre"><span>Apresentação livre</span></label></div>
+    <div class="seg"><label><input type="radio" name="ia-modo" value="dss" checked><span>DSS</span></label><label><input type="radio" name="ia-modo" value="livre"><span>Apresentação livre</span></label><label><input type="radio" name="ia-modo" value="video"><span>🎬 Vídeo animado</span></label><label><input type="radio" name="ia-modo" value="reels"><span>📱 Reels</span></label></div>
     <span class="ia-dss">${F.sel('Semana', 'semN', semanaOpcoes, '', { cls: 'mini' })}${F.sel('Mês', 'mes', mesOpcoes, hoje.getMonth(), { cls: 'mini' })}${F.inp('Ano', 'ano', hoje.getFullYear(), { type: 'number', cls: 'mini' })}${F.sel('Tipo', 'tipo', tipoOpcoes, 'auto', { cls: 'mini' })}</span>
     <span class="ia-livre" hidden>${F.sel('Visual', 'visual', visualOpcoes(), 'auto', { cls: 'mini' })}</span>
+    ${F.sel('⏱ Duração', 'dur', Object.assign({ '': 'Automática' }, D.DURACOES), '', { cls: 'mini' })}
     ${F.inp('Nº de slides', 'qtd', '', { type: 'number', ph: 'auto', cls: 'mini', attr: 'min="3" max="60"' })}
+    <label class="chk ia-anim"><input type="checkbox" id="ia-com-anim" checked> 🎬 Também criar a animação em vídeo</label>
+    <span class="ia-anim-nota">🎞️ Os slides já saem animados: no ▶ Apresentar e no PowerPoint.</span>
   </div>
   ${seletorIA()}
   <div class="acoes"><button class="btn grande" type="submit">✨ Gerar com IA</button>
@@ -472,7 +479,15 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
     const fi = $('#form-ia-gerar');
     ligarSeletorIA(fi);
     fi.addEventListener('change', (e) => {
-      if (e.target.name === 'ia-modo') { const l = e.target.value === 'livre'; $('.ia-livre', fi).hidden = !l; $('.ia-dss', fi).hidden = l; }
+      if (e.target.name === 'ia-modo') {
+        const v = e.target.value;
+        if (v === 'reels') { const t = $('#ia-pedido').value.trim(); location.hash = '#/reels' + (t ? '/' + encodeURIComponent(t.slice(0, 90)) : ''); return; }
+        $('.ia-livre', fi).hidden = v !== 'livre'; $('.ia-dss', fi).hidden = v !== 'dss';
+        $('.ia-anim', fi).style.display = v === 'video' ? 'none' : '';
+        $('[data-b=qtd]', fi).closest('.f').style.display = v === 'video' ? 'none' : '';
+        $('#ia-pedido').placeholder = v === 'video' ? 'Ex.: vídeo de 40 segundos sobre checklist antes de sair com o caminhão-tanque' : 'Ex.: DSS sobre fadiga ao volante para motoristas de carga perigosa, foco em pausas e sinais de sono.\nEx.: Treinamento de 12 slides sobre uso correto de EPI para novos ajudantes.';
+        $('#form-ia-gerar button[type=submit]').textContent = v === 'video' ? '🎬 Gerar vídeo com IA' : '✨ Gerar com IA';
+      }
     });
     fi.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -481,13 +496,35 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
       if (iaFaltaChave(fi)) return;
       const g = (k) => $(`[data-b="${k}"]`, fi).value.trim();
       const modo = $('input[name=ia-modo]:checked', fi).value;
+      const dur = +$('[data-b=dur]', fi).value || 0;
+      if (modo === 'video') {
+        const ocv = ocupado('A IA está criando as cenas do vídeo…');
+        try {
+          const r = await D.iaGerarCenas(pedido, ocv.sinal, dur);
+          const an = D.normalizarAnim({ tema: r.tema, cenas: r.cenas, logo: padroes.logo, figura: r.figura });
+          if (dur) D.ajustarDuracaoAnim(an, dur);
+          await Store.gravar(an);
+          toast('Vídeo montado! Confira com ▶ Play e clique em “🎬 Exportar vídeo” para baixar.', '', 7000);
+          location.hash = '#/anim/' + an.id;
+        } catch (err) { erroIA(err); } finally { ocv.fim(); }
+        return;
+      }
       const baseP = modo === 'livre'
         ? { modo: 'livre', visual: g('visual'), qtd: g('qtd'), logo: padroes.logo, contato: Object.assign({}, padroes.contato, { setor: '' }) }
         : { modo: 'dss', tipo: g('tipo'), qtd: g('qtd'), semana: { n: g('semN'), mes: g('mes'), ano: g('ano') }, logo: padroes.logo, contato: padroes.contato };
       const oc = ocupado(modo === 'livre' ? 'A IA está montando a apresentação…' : 'A IA está escrevendo a DSS…');
       try {
+        if (dur && !baseP.qtd) baseP.qtd = Math.max(2, Math.min(modo === 'livre' ? 40 : D.LIMITES.slides - 2, Math.round(dur / 22)));
         const p = await D.iaGerarApresentacao(pedido, baseP, oc.sinal);
+        if (dur) p.duracaoAlvo = dur;
+        if ($('#ia-com-anim', fi).checked) {
+          const an = D.animacaoDaDSS(p);
+          if (dur) D.ajustarDuracaoAnim(an, dur);
+          await Store.gravar(an);
+          p.animacaoId = an.id;
+        }
         await Store.gravar(p);
+        if (p.animacaoId) setTimeout(() => toast('A animação em vídeo também foi criada: botão “🎬 Animação”, no topo do editor.', '', 7000), 6500);
         if (D.iaUltimaFonte === 'assistente' && p._foraDaBase) toast('Pronto! Esse tema não está na base do Assistente SSMA: montei com textos gerais. Ajuste os detalhes e complete os campos [PREENCHER].', 'aviso', 9000);
         else toast('Pronto! Revise os textos e complete os campos [PREENCHER].', '', 6000);
         location.hash = '#/editar/' + p.id;
@@ -646,6 +683,31 @@ ${blocoAvisos(av)}
   /* ================= TELA: EDITOR ================= */
   const ed = { p: null, sel: 0, aba: 'slides', timerPrev: null, timerSalvar: null, sujo: false };
 
+  let filaDss = null;
+  async function processarImagensDSS() {
+    const p = ed.p;
+    if (!p || !(p.imgPendentes || []).length || D.iaConfig().img === 'nenhum') return;
+    const token = {}; filaDss = token;
+    const total = p.imgPendentes.length;
+    let feitas = 0;
+    while (p.imgPendentes.length) {
+      if (filaDss !== token || ed.p !== p) return;
+      const item = p.imgPendentes[0];
+      const st = $('#ed-salvo'); if (st) st.textContent = `🎨 Criando imagens do tema (${feitas + 1}/${total})…`;
+      try {
+        const fig = D.figuraDoProjeto(p);
+        const url = await D.iaGerarImagem(`${D.FIGURA_EN[fig] || ''}. ${item.desc}`, 'foto', `${D.visual(p).escuro} and ${D.visual(p).acento}`);
+        const blob = await (await fetch(url)).blob();
+        const img = await comprimir(blob, 1920, 'image/jpeg', 0.85);
+        if (ed.p !== p) return;
+        if (item.alvo === 'capa') { if (!p.fotoCapa) p.fotoCapa = img; }
+        else { const s = p.slides.find((x) => x.id === item.alvo); if (s && !s.foto) s.foto = img; }
+      } catch (e) { /* sem imagem: fica a figura desenhada pelo site */ }
+      p.imgPendentes.shift(); feitas++;
+      if (ed.p === p) redesenharTudo();
+    }
+  }
+
   async function telaEditor(idq) {
     const [id, q] = String(idq || '').split('?');
     const p = await projetoOuErro(id);
@@ -654,8 +716,9 @@ ${blocoAvisos(av)}
     ed.sel = 0; ed.aba = 'slides';
     const m = /s=(\d+)/.exec(q || '');
     if (m) ed.sel = Math.min(+m[1], p.slides.length + 1);
-    saidaPendente = salvarAgora;
+    saidaPendente = async () => { filaDss = null; await salvarAgora(); };
     desenharEditor();
+    processarImagensDSS();
   }
 
   const slideAtual = () => ed.p.slides[ed.sel - 1];
@@ -665,7 +728,7 @@ ${blocoAvisos(av)}
     const p = ed.p;
     app.innerHTML = `<div class="ed">
 <div class="ed-top"><div class="ed-tit"><span class="tag">${esc(rotuloTipo(p))}</span><b id="ed-tema">${esc(p.tema || 'Sem tema')}</b><span class="salvo" id="ed-salvo">Salvo ✓</span></div>
-<div class="acoes"><a class="btn sec pq" href="#/previa/${esc(p.id)}">Ver todos os slides</a><a class="btn sec pq" href="#/apresentar/${esc(p.id)}">▶ Apresentar</a>
+<div class="acoes"><button class="btn sec pq" data-act="anim-dss">🎬 Animação</button><a class="btn sec pq" href="#/previa/${esc(p.id)}">Ver todos os slides</a><a class="btn sec pq" href="#/apresentar/${esc(p.id)}">▶ Apresentar</a>
 ${menuBaixar()}</div></div>
 <div class="ed-cols">
 <aside class="ed-esq">
@@ -706,6 +769,7 @@ ${F.sel('Fonte dos títulos', 'proj:fonteTit', D.FONTES, p.fonteTit, { rr: 1 })}
 ${F.area('Objetivo (referência, opcional)', 'proj:objetivo', p.objetivo, { rows: 2 })}
 ${F.area('Mensagem principal (referência, opcional)', 'proj:mensagem', p.mensagem, { rows: 2 })}
 ${F.area('Siglas (para o roteiro)', 'proj:siglas', p.siglas, { rows: 3, ph: 'Uma por linha, assim:\nSIGLA = significado por extenso' })}
+${F.sel('⏱ Duração da apresentação (modo automático e PowerPoint)', 'proj:duracaoAlvo', Object.assign({ '': 'Pelo roteiro (tempo das falas)' }, D.DURACOES), p.duracaoAlvo || '')}
 ${botaoFalasIA()}
 </div>`;
     }
@@ -718,6 +782,7 @@ ${F.area('Mensagem principal', 'proj:mensagem', p.mensagem, { rows: 2 })}
 <small class="dica">Objetivo e mensagem servem de referência. Para mudar o texto que aparece num slide, edite o slide na aba “Slides”.</small>
 ${['saude', 'campanha'].includes(p.tipo) ? `<div class="f"><span>Cor da campanha (troca o laranja)</span><div class="cor-row"><input type="color" data-b="proj:corAcento" value="${esc(p.corAcento || '#FF5800')}">
 <button class="btn link pq" data-act="cor-padrao">Voltar ao laranja</button></div></div>` : '<small class="dica">A cor de campanha pode ser trocada nos tipos Saúde e Campanha.</small>'}
+${F.sel('⏱ Duração da apresentação (modo automático e PowerPoint)', 'proj:duracaoAlvo', Object.assign({ '': 'Pelo roteiro (tempo das falas)' }, D.DURACOES), p.duracaoAlvo || '')}
 ${F.area('Siglas da empresa (para o roteiro)', 'proj:siglas', p.siglas, { rows: 4, ph: 'Uma por linha, assim:\nSIGLA = significado por extenso' })}
 <small class="dica">No roteiro, números e siglas são escritos por extenso. O site já conhece siglas comuns (EPI, MOPP, FISPQ, NR, CNH, ANTT, PAE, CIPA…). Cadastre aqui as siglas próprias da empresa.</small>
 ${botaoFalasIA()}
@@ -1056,6 +1121,17 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
         case 'ver-anim': animar($('#pv-main')); return;
         case 'pdf': $$('details.menu').forEach((d) => d.removeAttribute('open')); await salvarAgora(); imprimirPDF(p); return;
         case 'pptx': case 'roteiro': case 'quiz': await salvarAgora(); exportar(act, p); return;
+        case 'anim-dss': {
+          await salvarAgora();
+          const existe = p.animacaoId && (await Store.pegar(p.animacaoId));
+          if (existe && !confirm('Esta DSS já tem uma animação.\n\nOK = abrir a animação existente\nCancelar = criar uma nova a partir dos slides atuais')) {
+            const an = D.animacaoDaDSS(p); await Store.gravar(an); p.animacaoId = an.id; ed.sujo = true; await salvarAgora(); location.hash = '#/anim/' + an.id; return;
+          }
+          if (existe) { location.hash = '#/anim/' + p.animacaoId; return; }
+          const an = D.animacaoDaDSS(p); await Store.gravar(an); p.animacaoId = an.id; ed.sujo = true; await salvarAgora();
+          location.hash = '#/anim/' + an.id;
+          return;
+        }
         case 'usar-sugestao': { const [o, k] = alvo(b.dataset.b); o[k] = D.sugestaoFala(p, ed.sel); desenharPainel(); mudou(false); return; }
         case 'sugerir-quiz':
           if (p.quiz.some((q) => q.pergunta || q.alternativas.some(Boolean)) && !confirm('Substituir as perguntas atuais pelas sugeridas?')) return;
@@ -1118,7 +1194,7 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
     const m = /s=(\d+)/.exec(q || '');
     ap.i = m ? +m[1] : 0;
     app.innerHTML = `<div class="apres"><div class="apres-palco" id="ap-palco"></div>
-<div class="apres-ctrl"><button data-ap="ant">◀</button><span id="ap-pos"></span><button data-ap="prox">▶</button><button data-ap="tela">Tela cheia</button><button data-ap="anim" id="ap-anim">${animLigada() ? 'Animação: ligada' : 'Animação: desligada'}</button><a href="#/previa/${esc(p.id)}">Sair</a></div>
+<div class="apres-ctrl"><button data-ap="ant">◀</button><span id="ap-pos"></span><button data-ap="prox">▶</button><button data-ap="auto" id="ap-auto">⏱ Automático (${mmss(D.temposSlides(p).reduce((x, y) => x + y, 0) / 1000)})</button><button data-ap="tela">Tela cheia</button><button data-ap="anim" id="ap-anim">${animLigada() ? 'Animação: ligada' : 'Animação: desligada'}</button><a href="#/previa/${esc(p.id)}">Sair</a></div>
 <div class="apres-dica">Setas do teclado ou clique no slide · F = tela cheia · R = repetir animação</div></div>`;
     desenharAp();
     app.onclick = (e) => {
@@ -1128,6 +1204,16 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
       if (palco) { const r = palco.getBoundingClientRect(); navAp(e.clientX - r.left < r.width / 3 ? 'ant' : 'prox'); }
     };
   }
+  let apTimer = null, apAuto = false;
+  function agendarAuto() {
+    clearTimeout(apTimer);
+    const b = $('#ap-auto');
+    if (b) b.classList.toggle('ligado', apAuto);
+    if (!apAuto || !ap.p) return;
+    if (ap.i >= totalAp() - 1) { apAuto = false; if (b) b.classList.remove('ligado'); return; }
+    const t = D.temposSlides(ap.p)[ap.i] || 15000;
+    apTimer = setTimeout(() => { if (telaAtual === 'apresentar' && apAuto) navAp('prox'); }, t);
+  }
   function desenharAp() {
     const el = $('#ap-palco');
     if (!el) return;
@@ -1135,11 +1221,13 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
     $('#ap-pos').textContent = `${ap.i + 1} / ${totalAp()}`;
     ajustarEscalas(el);
     if (animLigada()) animar(el);
+    agendarAuto();
   }
   const totalAp = () => ap.p.slides.length + 2;
   function navAp(a) {
     if (a === 'ant') ap.i = Math.max(0, ap.i - 1);
     if (a === 'prox') ap.i = Math.min(totalAp() - 1, ap.i + 1);
+    if (a === 'auto') { apAuto = !apAuto; if (apAuto) toast('Modo automático: os slides passam sozinhos no tempo escolhido.'); agendarAuto(); return; }
     if (a === 'anim') {
       try { localStorage.setItem('dss-anim', animLigada() ? 'off' : 'on'); } catch (e) { /* ok */ }
       $('#ap-anim').textContent = animLigada() ? 'Animação: ligada' : 'Animação: desligada';
@@ -1163,6 +1251,131 @@ ${s.na.desvios.map((d, j) => F.inp(`Principal desvio ${j + 1} (opcional)`, `slid
 
   /* ================= TELA: ANIMAÇÕES (lista e criação) ================= */
   const mmss = (t) => { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+  /* ================= REELS (vídeo vertical da SSMA) ================= */
+  const REELS_DUR = { 15: '15 segundos', 20: '20 segundos', 30: '30 segundos (padrão)', 45: '45 segundos', 60: '60 segundos' };
+  const rl = { roteiro: null, fotos: [] };
+  async function telaReels(temaInicial) {
+    temaInicial = temaInicial ? decodeURIComponent(temaInicial) : '';
+    rl.roteiro = null; rl.fotos = [];
+    const radios = (nome, opcoes, v) => `<div class="rl-opcoes">${Object.entries(opcoes).map(([k, t]) => `<label class="rl-op"><input type="radio" name="${nome}" value="${esc(k)}" ${k === v ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
+    app.innerHTML = `<div class="pagina">
+<section class="ia-box rl-topo"><div class="eyebrow">📱 Reels animados da SSMA</div><h1>Reels vertical, pronto para Instagram e WhatsApp.</h1>
+<p class="sub-claro">Vídeo 1080 × 1920, sem narração, com a logo em todas as cenas. Responda as perguntas, confira o roteiro e o site cria o vídeo.</p></section>
+<form id="form-reels" class="rl-passos">
+<section class="painel rl-passo"><div class="rl-n">1</div><div class="rl-corpo"><h2>Qual é o tema?</h2>
+${F.inp('Tema *', 'tema', temaInicial, { ph: 'Ex.: Celular na direção', attr: 'maxlength="90" id="rl-tema"' })}
+<div class="rl-chips">${D.REELS_SUGESTOES.map((t) => `<button type="button" class="chip" data-tema="${esc(t)}">${esc(t)}</button>`).join('')}</div></div></section>
+<section class="painel rl-passo"><div class="rl-n">2</div><div class="rl-corpo"><h2>Que tipo de vídeo?</h2>${radios('rl-tipo', D.REELS_TIPOS, 'certo_errado')}</div></section>
+<section class="painel rl-passo"><div class="rl-n">3</div><div class="rl-corpo"><h2>Duração</h2>${F.sel('Duração', 'dur', REELS_DUR, '30', { cls: 'mini' })}</div></section>
+<section class="painel rl-passo"><div class="rl-n">4</div><div class="rl-corpo"><h2>Para qual público?</h2>${radios('rl-publico', D.REELS_PUBLICO, 'carga_liquida')}
+<small class="dica">Define qual procedimento o texto precisa respeitar.</small></div></section>
+<section class="painel rl-passo"><div class="rl-n">5</div><div class="rl-corpo"><h2>Tem alguma frase que precisa aparecer?</h2>
+${F.area('Frases obrigatórias (opcional, uma por linha)', 'frases', '', { rows: 3, ph: 'Escreva exatamente como deve aparecer no vídeo.' })}</div></section>
+<section class="painel rl-passo"><div class="rl-n">6</div><div class="rl-corpo"><h2>Estilo da arte</h2>
+<div class="rl-estilos">${Object.entries(D.ESTILOS_ANIM).map(([k, e]) => `<label class="rl-est"><input type="radio" name="rl-estilo" value="${k}" ${k === 'plano' ? 'checked' : ''}><span class="rl-thumb" data-est="${k}"></span><b>${esc(e.nome)}</b><small>${esc(e.desc)}</small></label>`).join('')}</div>
+<div class="f up rl-fotos" hidden><span>Fotos da frota (até 6)</span><div class="up-row" id="rl-fotos-lista"></div>
+<label class="btn sec pq">Enviar fotos…<input type="file" hidden accept="image/*" multiple id="rl-fotos-in"></label><small>Sem pessoas identificáveis nem placas legíveis. As fotos ficam só neste navegador.</small></div></div></section>
+<section class="painel rl-passo"><div class="rl-n">7</div><div class="rl-corpo"><h2>Logo</h2>
+<div class="f up"><div class="up-row" id="rl-logo">${padroes.logo ? `<img class="up-mini" src="${padroes.logo}" alt="">` : '<div class="up-mini vazio">sem logo</div>'}
+<label class="btn sec pq">Enviar logo…<input type="file" hidden accept="image/*" id="rl-logo-in"></label></div><small>Aparece no canto superior esquerdo, numa placa clara, e grande em branco no encerramento.</small></div>
+${seletorIA()}
+<div class="acoes" style="margin-top:14px"><button class="btn grande" type="submit">📝 Montar roteiro</button></div></div></section>
+</form>
+<section class="painel" id="rl-roteiro" hidden></section>
+</div>`;
+    const fr = $('#form-reels');
+    ligarSeletorIA(fr);
+    // miniaturas dos estilos (depois de mostrar a página)
+    setTimeout(async () => {
+      const ex = D.normalizarAnim({ tema: 'Celular na direção', formato: 'vertical', logoTodas: true, logo: padroes.logo, figura: 'caminhao',
+        cenas: [D.novaCena('proibido', { icone: 'celular', titulo: 'Errado', texto: 'Mensagem com o caminhão em movimento.', duracao: 4 })] });
+      await D.prepararAnim(ex);
+      for (const k of Object.keys(D.ESTILOS_ANIM)) {
+        const el = $(`.rl-thumb[data-est="${k}"]`); if (!el) return;
+        ex.estilo = k;
+        const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
+        D.desenharAnim(c.getContext('2d'), ex, 2.5);
+        const m = document.createElement('canvas'); m.width = 135; m.height = 240; m.getContext('2d').drawImage(c, 0, 0, 135, 240);
+        el.style.backgroundImage = `url(${m.toDataURL('image/jpeg', 0.8)})`;
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    }, 50);
+    const desenharFotos = () => { $('#rl-fotos-lista').innerHTML = rl.fotos.length ? rl.fotos.map((f, k) => `<span class="rl-foto"><img class="up-mini" src="${f}" alt=""><button type="button" class="btn link pq" data-rmfoto="${k}">✕</button></span>`).join('') : '<div class="up-mini vazio">nenhuma foto</div>'; };
+    desenharFotos();
+    fr.addEventListener('click', (e) => {
+      const ch = e.target.closest('[data-tema]'); if (ch) { $('#rl-tema').value = ch.dataset.tema; return; }
+      const rm = e.target.closest('[data-rmfoto]'); if (rm) { rl.fotos.splice(+rm.dataset.rmfoto, 1); desenharFotos(); }
+    });
+    fr.addEventListener('change', async (e) => {
+      if (e.target.name === 'rl-estilo') $('.rl-fotos', fr).hidden = e.target.value !== 'fotos';
+      if (e.target.id === 'rl-fotos-in') {
+        for (const f of Array.from(e.target.files || []).slice(0, 6 - rl.fotos.length)) { try { rl.fotos.push(await comprimir(f, 1600, 'image/jpeg', 0.85)); } catch (err) { toast('Não consegui abrir ' + f.name, 'erro'); } }
+        e.target.value = ''; desenharFotos();
+      }
+      if (e.target.id === 'rl-logo-in' && e.target.files[0]) {
+        try { padroes.logo = await comprimir(e.target.files[0], 600, 'image/png'); Store.setCfg('padroes', padroes).catch(() => {}); $('#rl-logo .up-mini').outerHTML = `<img class="up-mini" src="${padroes.logo}" alt="">`; toast('Logo salva neste navegador.'); } catch (err) { toast('Não consegui abrir a imagem.', 'erro'); }
+        e.target.value = '';
+      }
+    });
+    const opcoes = () => ({
+      tema: $('#rl-tema').value.trim(), tipo: $('input[name=rl-tipo]:checked', fr).value, dur: +$('[data-b=dur]', fr).value || 30,
+      publico: $('input[name=rl-publico]:checked', fr).value, frases: $('[data-b=frases]', fr).value.trim(), estilo: $('input[name=rl-estilo]:checked', fr).value
+    });
+    fr.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const o = opcoes();
+      if (o.tema.length < 3) { toast('Escreva o tema do Reels.', 'erro'); $('#rl-tema').focus(); return; }
+      if (o.estilo === 'fotos' && !rl.fotos.length) { toast('No estilo “Fotos da frota”, envie pelo menos uma foto.', 'erro'); return; }
+      if (iaFaltaChave(fr)) return;
+      const oc = ocupado('Montando o roteiro do Reels…');
+      try {
+        const r = await D.iaGerarReel(o, oc.sinal);
+        rl.roteiro = Object.assign({ opcoes: o }, r);
+        desenharRoteiro();
+        $('#rl-roteiro').scrollIntoView({ behavior: 'smooth' });
+      } catch (err) { erroIA(err); } finally { oc.fim(); }
+    });
+  }
+  function desenharRoteiro() {
+    const r = rl.roteiro, el = $('#rl-roteiro'), o = r.opcoes;
+    const M = Object.fromEntries(Object.entries(D.MODELOS_CENA).map(([k, v]) => [k, v.nome]));
+    const total = r.cenas.reduce((s, c) => s + Math.max(1, +c.duracao || 0), 0);
+    let t = 0;
+    el.hidden = false;
+    el.innerHTML = `<div class="painel-top"><div><h2>Roteiro: ${esc(r.tema)}</h2><p class="sub">${esc(D.REELS_TIPOS[o.tipo])} · ${esc(D.ESTILOS_ANIM[o.estilo].nome)} · ${r.cenas.length} cenas · ${total} s. Edite qualquer texto aqui mesmo.</p></div></div>
+<div class="rl-tabela-wrap"><table class="rl-tabela"><thead><tr><th>Cena</th><th>Tempo</th><th>Tipo</th><th>Título / etiqueta</th><th>Texto na tela</th><th>Seg.</th></tr></thead><tbody>
+${r.cenas.map((c, k) => { const ini = t; t += Math.max(1, +c.duracao || 0); return `<tr><td>${k + 1}</td><td>${mmss(ini)}–${mmss(t)}</td><td>${esc(M[c.modelo] || c.modelo)}${c.obrigatoria ? '<br><small class="tag">obrigatória</small>' : ''}</td>
+<td><input data-rc="${k}" data-k="titulo" value="${esc(c.titulo)}" ${c.modelo === 'frase' ? 'disabled placeholder="—"' : ''}></td>
+<td><textarea data-rc="${k}" data-k="texto" rows="2">${esc(c.texto)}</textarea></td>
+<td><input type="number" min="2" max="10" data-rc="${k}" data-k="duracao" value="${esc(c.duracao)}" style="width:64px"></td></tr>`; }).join('')}</tbody></table></div>
+<div class="rl-lembretes"><b>Antes de publicar</b><ul>
+<li>A revisão humana da equipe de SSMA é obrigatória: confira se o texto segue o ${o.publico === 'demais' ? 'PO SSMA 27.1' : 'PO SSMA 27, as ITs e o MTR do cliente'}.</li>
+<li>Se o vídeo for para fora da empresa (redes sociais, clientes), passe também pela Comunicação &amp; Marketing.</li>
+<li>Complete os campos <span class="ph-ui">[PREENCHER]</span> com os números reais; o site não inventa números.</li>
+<li>Fonte: ${o.estilo === 'pixel' ? 'Pixelify Sans (estilo videogame)' : 'Poppins, no lugar da Myriad Pro da marca'}. Sem narração; a música é opcional, no editor.</li></ul></div>
+<div class="rl-pergunta"><h3>Posso criar o vídeo agora?</h3><div class="acoes"><button class="btn grande" data-rl="criar">✅ Sim, pode criar</button><button class="btn sec" data-rl="ajustar">✏️ Quero ajustar antes</button></div></div>`;
+    el.oninput = (e) => {
+      const x = e.target.closest('[data-rc]'); if (!x) return;
+      const c = r.cenas[+x.dataset.rc]; c[x.dataset.k] = x.dataset.k === 'duracao' ? Math.max(2, Math.min(10, +x.value || 2)) : x.value;
+    };
+    el.onchange = (e) => { if (e.target.dataset.k === 'duracao') desenharRoteiro(); };
+    el.onclick = async (e) => {
+      const b = e.target.closest('[data-rl]'); if (!b) return;
+      if (b.dataset.rl === 'ajustar') { $('#form-reels').scrollIntoView({ behavior: 'smooth' }); toast('Mude as respostas e clique em “Montar roteiro” de novo, ou edite os textos na tabela.', '', 6000); return; }
+      const cenas = r.cenas.map((c) => Object.assign({}, c));
+      if (o.estilo === 'fotos' && rl.fotos.length) {
+        let k = 0;
+        cenas.forEach((c) => { if (!['abertura', 'encerramento', 'frase'].includes(c.modelo)) { if (c.modelo !== 'ilustracao') { c.modelo = 'ilustracao'; } c.imagem = rl.fotos[k++ % rl.fotos.length]; } });
+      }
+      const a = D.normalizarAnim({ tema: r.tema, cenas, figura: r.figura, logo: padroes.logo, formato: 'vertical', estilo: o.estilo, logoTodas: true,
+        reel: { tipo: o.tipo, publico: o.publico, dur: o.dur, frases: o.frases } });
+      a.cenas.forEach((c) => { if (c.modelo === 'ilustracao' && o.estilo !== 'fotos') c.semDesenho = true; });
+      await Store.gravar(a);
+      toast('Reels criado! Confira com ▶ Play e clique em “🎬 Exportar vídeo”.', '', 7000);
+      location.hash = '#/anim/' + a.id;
+    };
+  }
+
   async function telaAnimacao() {
     const todos = await Store.todos();
     const anims = todos.filter((x) => x.kind === 'anim').map(D.normalizarAnim).sort((a, b) => (b.atualizadoEm || '').localeCompare(a.atualizadoEm || ''));
@@ -1246,17 +1459,39 @@ ${anims.length ? `<div class="galeria">${anims.map((a) => `<div class="gcard" da
   const totalAn = () => D.duracaoAnim(an.a);
   const inicioCena = (k) => an.a.cenas.slice(0, k).reduce((s, c) => s + Math.max(1, +c.duracao || 0), 0);
 
+  /* desenhos do tema: a IA cria as imagens das cenas "ilustração", uma de cada vez */
+  let filaAn = null;
+  async function processarDesenhosAnim() {
+    const alvo = an.a;
+    if (!alvo || D.iaConfig().img === 'nenhum') return;
+    const token = {}; filaAn = token;
+    const pend = alvo.cenas.filter((c) => c.modelo === 'ilustracao' && !c.imagem && tem(c.descImagem) && !c.semDesenho);
+    for (const c of pend) {
+      if (filaAn !== token || an.a !== alvo) return;
+      c._desenhando = true; if (an.a === alvo) desenharPainelAn();
+      try {
+        const fig = c.figura || alvo.figura;
+        const url = await D.iaGerarImagem(`${D.FIGURA_EN[fig] || ''}. ${c.descImagem}`, 'colagem', `navy blue and ${alvo.cor}`);
+        const blob = await (await fetch(url)).blob();
+        c.imagem = await comprimir(blob, 1280, 'image/jpeg', 0.85);
+        await D.prepararAnim(alvo);
+      } catch (e) { c.semDesenho = true; }
+      delete c._desenhando;
+      if (an.a === alvo) mudouAn(true); else await Store.gravar(alvo);
+    }
+  }
+
   async function telaAnimEditor(id) {
     const a0 = id && (await Store.pegar(id));
     if (!a0 || a0.kind !== 'anim') { app.innerHTML = `<div class="pagina"><div class="painel"><h2>Animação não encontrada</h2><a class="btn" href="#/animacao">Voltar</a></div></div>`; return; }
     an.a = D.normalizarAnim(a0); an.sel = 0; an.t = 1.5; an.tocando = false;
     prepararAudio();
-    saidaPendente = async () => { pausarAn(); if (an.gravando) an.gravando.cancelado = true; await salvarAn(); };
+    saidaPendente = async () => { pausarAn(); filaAn = null; if (an.gravando) an.gravando.cancelado = true; an.a.cenas.forEach((c) => delete c._desenhando); await salvarAn(); };
     app.innerHTML = `<div class="ed">
 <div class="ed-top"><div class="ed-tit"><span class="tag">Animação</span><b id="an-tema">${esc(an.a.tema || 'Sem tema')}</b><span class="salvo" id="an-salvo">Salvo ✓</span></div>
 <div class="acoes"><a class="btn sec pq" href="#/animacao">Minhas animações</a><button class="btn sec pq" data-act="json">Baixar .json</button><button class="btn pq" data-act="exportar">🎬 Exportar vídeo</button></div></div>
 <div class="ed-cols"><aside class="ed-esq"><div id="an-painel"></div></aside>
-<main class="ed-dir"><div class="player"><canvas id="an-canvas" width="1280" height="720"></canvas>
+<main class="ed-dir"><div class="player${an.a.formato === 'vertical' ? ' vertical' : ''}"><canvas id="an-canvas" width="${D.tamanhoAnim(an.a)[0]}" height="${D.tamanhoAnim(an.a)[1]}"></canvas>
 <div class="player-ctrl"><button class="btn pq" data-act="play" id="an-play">▶ Play</button><input type="range" id="an-range" min="0" max="1000" value="0"><span id="an-tempo">0:00 / 0:00</span></div>
 <div class="linha-tempo" id="an-linha"></div>
 <div id="an-grav" class="grav" hidden></div>
@@ -1267,6 +1502,7 @@ ${anims.length ? `<div class="galeria">${anims.map((a) => `<div class="gcard" da
     desenharLinha();
     quadro();
     ligarEventosAn();
+    processarDesenhosAnim();
   }
 
   function prepararAudio() {
@@ -1277,7 +1513,7 @@ ${anims.length ? `<div class="galeria">${anims.map((a) => `<div class="gcard" da
   function desenharPainelAn() {
     const a = an.a, el = $('#an-painel');
     const M = Object.fromEntries(Object.entries(D.MODELOS_CENA).map(([k, v]) => [k, v.nome]));
-    const lista = a.cenas.map((c, k) => `<div class="sl-item${k === an.sel ? ' sel' : ''}" data-act="sel" data-i="${k}"><span class="sl-n">${k + 1}</span><span class="sl-txt"><small>${esc(M[c.modelo] || c.modelo)} · ${Math.max(1, +c.duracao || 0)} s</small><b>${esc(c.titulo || c.texto || c.numero || '—')}</b></span>
+    const lista = a.cenas.map((c, k) => `<div class="sl-item${k === an.sel ? ' sel' : ''}" data-act="sel" data-i="${k}"><span class="sl-n">${k + 1}</span><span class="sl-txt"><small>${esc(M[c.modelo] || c.modelo)} · ${Math.max(1, +c.duracao || 0)} s${c.modelo === 'ilustracao' ? (c._desenhando ? ' · 🎨 desenhando…' : c.imagem ? ' · 🎨 desenho pronto' : ' · desenho do site') : ''}</small><b>${esc(c.titulo || c.texto || c.numero || '—')}</b></span>
 <span class="sl-acts"><button data-act="subir" data-i="${k}" title="Subir">↑</button><button data-act="descer" data-i="${k}" title="Descer">↓</button><button data-act="dup" data-i="${k}" title="Duplicar">⧉</button><button data-act="del" data-i="${k}" title="Excluir">✕</button></span></div>`).join('');
     const c = a.cenas[an.sel];
     const md = c && D.MODELOS_CENA[c.modelo];
@@ -1285,19 +1521,32 @@ ${anims.length ? `<div class="galeria">${anims.map((a) => `<div class="gcard" da
     if (c) {
       campos = `<div class="campos-top"><h3>Cena ${an.sel + 1}</h3><span class="contador">${Math.max(1, +c.duracao || 0)} s</span></div>
 ${F.sel('Modelo da cena', 'c:modelo', M, c.modelo, { rr: 1 })}${md && md.dica ? `<small class="dica">${esc(md.dica)}</small>` : ''}
+${md.campos.includes('imagem') ? `<div class="f up"><span>Desenho da cena</span><div class="up-row">${c.imagem ? `<img class="up-mini" src="${c.imagem}" alt="">` : `<div class="up-mini vazio">${c._desenhando ? 'desenhando…' : 'figura do site'}</div>`}
+<button class="btn pq" data-act="desenhar" type="button">✨ ${c.imagem ? 'Desenhar outro' : 'Desenhar com IA'}</button>
+<label class="btn sec pq">Enviar imagem<input type="file" hidden accept="image/*" data-img-cena="1"></label>${c.imagem ? '<button class="btn link pq" data-act="rm-img-cena" type="button">Remover</button>' : ''}</div></div>
+${F.area('O que desenhar', 'c:descImagem', c.descImagem, { rows: 2, ph: 'Ex.: cachorro latindo no portão de um cliente' })}
+${F.sel('Figura do site (quando não houver desenho)', 'c:figura', Object.assign({ '': 'A mesma do tema' }, D.FIGURAS_NOMES), c.figura || '')}` : ''}
 ${md.campos.includes('numero') ? F.inp('Número', 'c:numero', c.numero, { ph: 'Ex.: 30', attr: 'inputmode="decimal" maxlength="12"' }) : ''}
 ${md.campos.includes('icone') ? F.sel('Ícone', 'c:icone', Object.fromEntries(Object.entries(D.ICONE_NOMES).filter(([k]) => k)), c.icone) : ''}
 ${md.campos.includes('titulo') ? F.inp(c.modelo === 'numero' ? 'Legenda do número' : 'Título', 'c:titulo', c.titulo, { attr: 'maxlength="90"' }) : ''}
 ${md.campos.includes('texto') ? F.area(c.modelo === 'lista' ? 'Itens (um por linha, até 4)' : c.modelo === 'frase' ? 'Frase' : 'Texto de apoio', 'c:texto', c.texto, { rows: c.modelo === 'lista' ? 4 : 2 }) : ''}
 ${F.inp('Duração da cena (segundos)', 'c:duracao', c.duracao, { type: 'number', attr: 'min="2" max="20" step="1"' })}`;
     }
-    el.innerHTML = `<div class="campos" style="padding-top:14px">
+    const rev = a.reel ? `<div class="aviso-rev">📱 <b>Reels</b> · revisão da SSMA obrigatória antes de publicar${a.reel.publico ? ` (${a.reel.publico === 'demais' ? 'PO SSMA 27.1' : 'PO SSMA 27'})` : ''}. Se for para fora da empresa, passe também pela Comunicação &amp; Marketing.</div>` : '';
+    el.innerHTML = `<div class="campos" style="padding-top:14px">${rev}
 ${F.inp('Tema', 'a:tema', a.tema, { attr: 'maxlength="90"' })}
+<div class="linha2">${F.sel('Formato', 'a:formato', { horizontal: 'Horizontal 16:9 (1280 × 720)', vertical: 'Vertical / Reels 9:16 (1080 × 1920)' }, a.formato, { rr: 1 })}
+${F.sel('Estilo da arte', 'a:estilo', Object.fromEntries(Object.entries(D.ESTILOS_ANIM).map(([k, e]) => [k, e.nome])), a.estilo, { rr: 1 })}</div>
+<div class="f up"><span>Logo</span><div class="up-row">${a.logo ? `<img class="up-mini" src="${a.logo}" alt="">` : '<div class="up-mini vazio">sem logo</div>'}
+<label class="btn sec pq">Enviar…<input type="file" hidden accept="image/*" data-logo-an="1"></label>${a.logo ? '<button class="btn link pq" data-act="rm-logo-an">Remover</button>' : ''}</div>
+<label class="chk"><input type="checkbox" data-b="a:logoTodas" ${a.logoTodas ? 'checked' : ''}> Logo em todas as cenas (e grande no encerramento)</label></div>
 <div class="f"><span>Cor de destaque</span><div class="cor-row"><input type="color" data-b="a:cor" value="${esc(a.cor || '#FF5800')}"><button class="btn link pq" data-act="cor-padrao">Voltar ao laranja</button></div></div>
+${F.sel('Figura do tema (abertura, encerramento e cenas sem desenho)', 'a:figura', D.FIGURAS_NOMES, a.figura || 'caminhao')}
+${F.sel('Duração total', 'a:duracaoAlvo', Object.assign({ '': `Atual: ${mmss(totalAn())}` }, D.DURACOES), '', { cls: 'dur-sel' })}
 <div class="f up"><span>Música (opcional)</span><div class="up-row">${a.musica ? `<span class="musica-nome">♪ ${esc(a.musicaNome || 'música')}</span>` : '<span class="up-mini vazio" style="width:auto;padding:0 10px">sem música</span>'}
 <label class="btn sec pq">Enviar…<input type="file" hidden accept="audio/*" data-musica="1"></label>${a.musica ? '<button class="btn link pq" data-act="rm-musica">Remover</button>' : ''}</div>
 ${a.musica ? `<label class="f"><span>Volume</span><input type="range" min="0" max="1" step="0.05" data-b="a:volume" value="${esc(a.volume)}"></label>` : '<small>MP3 ou outro áudio seu, com direito de uso. Toca em volta e some no final.</small>'}</div>
-<h3>Cenas <small class="c-cinza">${a.cenas.length}/${D.LIMITE_CENAS} · ${mmss(totalAn())}</small></h3>
+<h3>Cenas <small class="c-cinza">${a.cenas.length} cenas · ${mmss(totalAn())}</small></h3>
 <div class="sl-lista">${lista}</div>
 <div class="sl-add"><select id="an-add">${Object.entries(M).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select><button class="btn pq" data-act="add" ${a.cenas.length >= D.LIMITE_CENAS ? 'disabled' : ''}>+ Cena</button></div>
 ${campos}</div>`;
@@ -1361,10 +1610,15 @@ ${campos}</div>`;
       let v = e.target.value;
       if (k === 'duracao') { if (v === '') return; v = Math.max(1, Math.min(30, Math.round(+v) || 1)); }
       if (k === 'volume') { v = +v; if (an.audio) an.audio.volume = v; }
+      if (e.target.type === 'checkbox') v = e.target.checked;
       o[k] = v;
+      if (k === 'formato') { const cv = $('#an-canvas'), [w, h] = D.tamanhoAnim(an.a); cv.width = w; cv.height = h; cv.parentElement.classList.toggle('vertical', v === 'vertical'); }
+      if (['formato', 'estilo', 'logoTodas'].includes(k)) { D.prepararAnim(an.a).then(() => quadro()); mudouAn(true); return; }
       if (k === 'modelo') { const c = an.a.cenas[an.sel]; c.duracao = D.MODELOS_CENA[v].dur; D.prepararAnim(an.a).then(() => quadro()); irParaCena(an.sel); mudouAn(true); return; }
       if (k === 'tema') $('#an-tema').textContent = v || 'Sem tema';
       if (k === 'cor') D.prepararAnim(an.a).then(() => quadro());
+      if (k === 'duracaoAlvo') { if (v) { D.ajustarDuracaoAnim(an.a, +v); an.t = Math.min(an.t, totalAn()); toast(`Duração ajustada para ${mmss(totalAn())}.`); } delete an.a.duracaoAlvo; mudouAn(true); return; }
+      if (k === 'figura') { mudouAn(true); return; }
       if (k === 'duracao') { desenharLinha(); }
       mudouAn(false);
       const it = $(`#an-painel .sl-item[data-i="${an.sel}"] b`);
@@ -1372,6 +1626,18 @@ ${campos}</div>`;
     });
     raiz.addEventListener('change', async (e) => {
       if (e.target.dataset.b === 'c:duracao') { desenharPainelAn(); desenharLinha(); }
+      if (e.target.dataset.logoAn && e.target.files[0]) {
+        const f = e.target.files[0]; e.target.value = '';
+        try { an.a.logo = await comprimir(f, 600, 'image/png'); padroes.logo = an.a.logo; Store.setCfg('padroes', padroes).catch(() => {}); await D.prepararAnim(an.a); mudouAn(true); }
+        catch (err) { toast('Não consegui ler esta imagem.', 'erro'); }
+        return;
+      }
+      if (e.target.dataset.imgCena && e.target.files[0]) {
+        const f = e.target.files[0]; e.target.value = '';
+        try { const c = an.a.cenas[an.sel]; c.imagem = await comprimir(f, 1280, 'image/jpeg', 0.85); c.semDesenho = false; await D.prepararAnim(an.a); mudouAn(true); }
+        catch (err) { toast('Não consegui ler esta imagem.', 'erro'); }
+        return;
+      }
       if (!e.target.dataset.musica || !e.target.files[0]) return;
       const f = e.target.files[0]; e.target.value = '';
       if (f.size > 20 * 1024 * 1024) { toast('Música muito grande (máximo 20 MB). Use um MP3 mais curto.', 'erro', 5000); return; }
@@ -1395,10 +1661,13 @@ ${campos}</div>`;
         case 'del': if (a.cenas.length > 1 && confirm(`Excluir a cena ${i + 1}?`)) { a.cenas.splice(i, 1); an.sel = Math.min(an.sel, a.cenas.length - 1); an.t = Math.min(an.t, totalAn()); mudouAn(true); } return;
         case 'add': if (a.cenas.length < D.LIMITE_CENAS) { const m = $('#an-add').value; a.cenas.splice(an.sel + 1, 0, D.novaCena(m)); an.sel += 1; await D.prepararAnim(a); mudouAn(true); irParaCena(an.sel); } return;
         case 'cor-padrao': a.cor = '#FF5800'; await D.prepararAnim(a); mudouAn(true); return;
+        case 'rm-logo-an': a.logo = ''; await D.prepararAnim(a); mudouAn(true); return;
         case 'rm-musica': a.musica = ''; a.musicaNome = ''; prepararAudio(); mudouAn(true); return;
         case 'json': await salvarAn(); baixar(`Animacao_${slug(a.tema)}.json`, new Blob([JSON.stringify(a)], { type: 'application/json' })); return;
         case 'exportar': exportarVideo(); return;
         case 'cancelar-grav': if (an.gravando) an.gravando.cancelado = true; return;
+        case 'desenhar': { const c = a.cenas[an.sel]; c.imagem = ''; c.semDesenho = false; if (!tem(c.descImagem)) c.descImagem = c.titulo || a.tema; mudouAn(true); processarDesenhosAnim(); return; }
+        case 'rm-img-cena': { const c = a.cenas[an.sel]; c.imagem = ''; c.semDesenho = true; mudouAn(true); return; }
       }
     });
   }
@@ -1438,7 +1707,7 @@ ${campos}</div>`;
 
   /* ================= MENU BAIXAR e EXPORTAÇÕES ================= */
   const menuBaixar = () => `<details class="menu"><summary class="btn pq">Baixar ▾</summary><div class="menu-lista">
-<button data-act="pptx"><b>PowerPoint</b> (.pptx)</button><button data-act="pdf"><b>PDF</b> dos slides</button>
+<button data-act="pptx"><b>PowerPoint animado</b> (.pptx)</button><button data-act="pdf"><b>PDF</b> dos slides</button>
 <button data-act="roteiro"><b>Roteiro</b> (Word)</button><button data-act="quiz"><b>Quiz</b> (Word)</button>
 <button data-act="json"><b>Projeto</b> (.json) para reabrir depois</button></div></details>`;
   let exportando = false;
@@ -1451,7 +1720,7 @@ ${campos}</div>`;
         toast('Gerando o PowerPoint…');
         const b = await D.exportarPPTX(p);
         baixar(D.nomeArquivo(p, 'pptx'), b);
-        toast('PowerPoint baixado. A fala de cada slide está nas anotações do apresentador.', '', 5000);
+        toast('PowerPoint animado baixado: transição entre slides e elementos entrando em sequência. A fala de cada slide está nas anotações.', '', 6000);
       } else if (tipo === 'roteiro') {
         toast('Gerando o roteiro…');
         const r = await D.exportarRoteiro(p);

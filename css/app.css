@@ -415,3 +415,44 @@ a { color: #E3E7EC; }
 .ia-escolha .ia-prov { flex: 1 1 360px; } .ia-escolha .ia-chave, .ia-escolha .ia-url { flex: 1 1 240px; }
 .ia-escolha .f > span a { color: #fff; font-weight: 400; margin-left: 4px; }
 .ia-dica-linha { flex-basis: 100%; color: #BFC5CD; font-size: 13px; } .ia-dica-linha a { color: #fff; }
+.ia-anim { color: #E9ECF0; font-weight: 700; font-size: 14px; padding-bottom: 8px; } .ia-anim input { accent-color: #fff; width: 18px; height: 18px; }
+.ia-anim-nota { flex-basis: 100%; color: #BFC5CD; font-size: 13px; }
+.apres-ctrl button.ligado { background: #fff; color: #000; }
+#toasts { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; z-index: 999; pointer-events: none; }
+#toasts .toast { position: static; transform: translateY(20px); }
+#toasts .toast.vis { transform: none; }
+
+/* ===== Reels ===== */
+.player.vertical #an-canvas { aspect-ratio: 9 / 16; width: auto; max-width: 100%; height: min(72vh, 900px); margin: 0 auto; display: block; }
+.rl-topo h1 { max-width: 760px; }
+.sub-claro { color: #C9D2DE; max-width: 720px; margin: 6px 0 0; }
+.rl-passos { display: flex; flex-direction: column; gap: 14px; }
+.rl-passo { display: flex; gap: 18px; align-items: flex-start; }
+.rl-n { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--laranja, #FF5800); color: #fff; font-weight: 800; display: grid; place-items: center; font-size: 18px; }
+.rl-corpo { flex: 1; min-width: 0; }
+.rl-corpo h2 { margin: 6px 0 12px; }
+.rl-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chip { border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06); color: inherit; border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; font-size: 14px; }
+.chip:hover { border-color: var(--laranja, #FF5800); }
+.rl-opcoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.rl-op input, .rl-est input { position: absolute; opacity: 0; pointer-events: none; }
+.rl-op span { display: block; padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,.22); cursor: pointer; background: rgba(255,255,255,.04); }
+.rl-op input:checked + span { border-color: var(--laranja, #FF5800); background: rgba(255,88,0,.16); font-weight: 700; }
+.rl-op input:focus-visible + span, .rl-est input:focus-visible ~ .rl-thumb { outline: 2px solid #fff; outline-offset: 2px; }
+.rl-estilos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.rl-est { position: relative; display: flex; flex-direction: column; gap: 4px; cursor: pointer; padding: 8px; border-radius: 12px; border: 2px solid transparent; }
+.rl-est:has(input:checked) { border-color: var(--laranja, #FF5800); background: rgba(255,88,0,.10); }
+.rl-thumb { display: block; width: 100%; aspect-ratio: 9 / 16; border-radius: 8px; background: #0A2540 center / cover no-repeat; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.rl-est b { font-size: 14px; line-height: 1.2; }
+.rl-est small { font-size: 12px; opacity: .75; line-height: 1.3; }
+.rl-fotos { margin-top: 14px; }
+.rl-foto { display: inline-flex; align-items: center; gap: 2px; }
+.rl-tabela-wrap { overflow-x: auto; }
+.rl-tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rl-tabela th, .rl-tabela td { padding: 8px; border-bottom: 1px solid rgba(255,255,255,.12); text-align: left; vertical-align: top; }
+.rl-tabela input, .rl-tabela textarea { width: 100%; font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: inherit; }
+.rl-tabela td:nth-child(5) { min-width: 260px; }
+.rl-lembretes { margin: 18px 0; padding: 14px 18px; border-radius: 12px; border-left: 4px solid var(--laranja, #FF5800); background: rgba(255,88,0,.08); }
+.rl-lembretes ul { margin: 8px 0 0; padding-left: 20px; }
+.rl-pergunta h3 { margin: 0 0 10px; }
+.aviso-rev { padding: 10px 12px; border-radius: 10px; background: rgba(255,88,0,.12); border-left: 4px solid var(--laranja, #FF5800); font-size: 13px; margin-bottom: 12px; }

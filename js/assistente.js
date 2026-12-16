@@ -131,6 +131,7 @@
     p.slides.forEach((s, k) => { s.fala = D.sugestaoFala(p, k + 1); });
     p.fimFala = D.sugestaoFala(p, p.slides.length + 1);
     p.geradoPorAssistente = true;
+    D.prepararDesenhos(p);
     p._foraDaBase = !achado;
     return p;
   };
@@ -174,20 +175,113 @@
   D.assistenteFalas = function (p) {
     return { capa: D.sugestaoFala(p, 0), falas: p.slides.map((_, k) => D.sugestaoFala(p, k + 1)), fim: D.sugestaoFala(p, p.slides.length + 1) };
   };
-  D.assistenteCenas = function (pedido) {
+  D.assistenteCenas = function (pedido, dur) {
     const T = D.acharTema(pedido) || D.temaGenerico(extrairTema(pedido));
     const curto = (t, n) => String(t || '').split(' ').slice(0, n || 9).join(' ').replace(/[,;:]$/, '');
-    const cenas = [
-      D.novaCena('abertura', { titulo: T.nome, texto: 'Diálogo de Segurança', duracao: 4 }),
-      D.novaCena('estrada', { titulo: curto(T.risco[0]), texto: curto(T.risco[1], 12), duracao: 5 }),
-      D.novaCena('alerta', { titulo: T.sinais[0], texto: T.sinais[1].map((b) => b[1]).join(' · '), duracao: 4 }),
-      D.novaCena('lista', { titulo: T.passos[0], texto: T.passos[1].map((b) => b[0]).join('\n'), duracao: 6 }),
-      D.novaCena('proibido', { icone: T.id === 'celular' ? 'celular' : T.id === 'alcool' ? 'proibido' : T.id === 'incendio' ? 'fogo' : 'alerta', titulo: 'Não faça', texto: curto(T.errado[0], 10), duracao: 4 }),
-      D.novaCena('icone', { icone: (T.comp[0] && T.comp[0][0]) || 'escudo', titulo: T.comp[0][1], texto: T.comp[0][2], duracao: 4 }),
-      D.novaCena('frase', { texto: T.msg, duracao: 4 }),
-      D.novaCena('encerramento', { titulo: 'Segurança em primeiro lugar', texto: T.comp[1] ? T.comp[1][1] : '', duracao: 4 })
-    ];
-    return { tema: T.nome, cenas };
+    const fig = D.figuraDoTema(pedido + ' ' + T.nome + ' ' + T.palavras.slice(0, 3).join(' '));
+    const icProibido = T.id === 'celular' ? 'celular' : T.id === 'alcool' ? 'proibido' : T.id === 'incendio' ? 'fogo' : 'mao';
+    /* banco de cenas: [ordem na história, prioridade (menor = entra primeiro), cena] */
+    const banco = [];
+    const add = (ordem, prio, modelo, extra) => banco.push([ordem, prio, D.novaCena(modelo, extra)]);
+    add(0, 0, 'abertura', { titulo: T.nome, texto: 'Diálogo de Segurança', duracao: 4 });
+    add(1, 1, 'ilustracao', { titulo: curto(T.risco[0]), texto: curto(T.risco[1], 14), duracao: 5, figura: fig, descImagem: `${T.nome}: ${T.risco[1]}` });
+    add(2, 7, 'alerta', { titulo: T.sinais[0], texto: T.sinais[1].map((b) => b[1]).join(' · '), duracao: 4 });
+    T.sinais[1].forEach((b, k) => add(3 + k * 0.1, 8 + k, 'icone', { icone: b[0] || 'alerta', titulo: b[1], texto: b[2], duracao: 4 }));
+    add(4, 2, 'lista', { titulo: T.passos[0], texto: T.passos[1].map((b) => b[0]).join('\n'), duracao: 6 });
+    T.passos[1].forEach((b, k) => add(4.5 + k * 0.1, 14 + k, k % 2 ? 'icone' : 'ilustracao', { icone: 'check', titulo: `${k + 1}. ${b[0]}`, texto: b[1], duracao: 4, figura: fig, descImagem: `${T.nome}: ${b[0]}. ${b[1]}` }));
+    T.errado.forEach((x, k) => add(5 + k * 0.1, k ? 10 + k : 3, 'proibido', { icone: icProibido, titulo: 'Não faça', texto: curto(x, 12), duracao: 4 }));
+    T.certo.forEach((x, k) => add(6 + k * 0.1, k ? 11 + k : 4, 'ilustracao', { titulo: 'Faça assim', texto: x, duracao: 5, figura: fig, descImagem: `${T.nome}: ${x}` }));
+    add(7, 13, 'lista', { titulo: T.dicas[0], texto: T.dicas[1].slice(0, 4).join('\n'), duracao: 6 });
+    T.comp.forEach((b, k) => add(8 + k * 0.1, 12 + k * 6, 'icone', { icone: b[0] || 'check', titulo: b[1], texto: b[2], duracao: 4 }));
+    add(9, 5, 'frase', { texto: T.msg, duracao: 4 });
+    add(10, 0, 'encerramento', { titulo: 'Segurança em primeiro lugar', texto: T.comp[1] ? T.comp[1][1] : '', duracao: 4 });
+    const n = dur ? Math.max(5, Math.min(banco.length, Math.round(dur / 6))) : 8;
+    const escolhidas = banco.slice().sort((a, b) => a[1] - b[1]).slice(0, n).sort((a, b) => a[0] - b[0]).map((x) => x[2]);
+    return { tema: T.nome, cenas: escolhidas, figura: fig };
+  };
+  /* marca os lugares onde o site vai pôr desenhos do tema (capa e fotos sem imagem) */
+  D.prepararDesenhos = function (p) {
+    p.figura = p.figura || D.figuraDoTema([p.tema, p.objetivo, p.mensagem].join(' '));
+    const fila = [];
+    if (!p.fotoCapa) fila.push({ alvo: 'capa', desc: p.tema });
+    p.slides.forEach((s) => { if (['foto', 'texto_imagem'].includes(s.formato) && !s.foto) fila.push({ alvo: s.id, desc: [s.titulo, s.frase].filter(tem).join('. ') || p.tema }); });
+    p.imgPendentes = fila;
+    return p;
   };
   D.temasConhecidos = () => D.BASE_SSMA.map((t) => t.nome);
+})();
+
+/* ---------------- REELS: roteiro por tipo de vídeo ---------------- */
+(function () {
+  const D = window.DSS;
+  const tem = (s) => s != null && String(s).trim() !== '';
+  D.REELS_TIPOS = { certo_errado: 'Certo x errado e o porquê', comunicado: 'Comunicado', campanha: 'Campanha', licao: 'Lição aprendida' };
+  D.REELS_PUBLICO = { carga_liquida: 'Carga Líquida (Raízen, Vibra, Ipiranga) — PO SSMA 27', demais: 'Demais Operações — PO SSMA 27.1' };
+  D.REELS_SUGESTOES = ['Celular na direção (Regra de Ouro)', 'Cinto de segurança', 'Distância de seguimento / velocidade', 'Descarga segura'];
+  /* frases de tom formal e curto para alguns temas (lembrar, sem sermão) */
+  const FRASES_TEMA = {
+    celular: ['Motor ligado, celular desligado.', 'A mensagem espera. A estrada, não.', 'Parado no trânsito também é direção.'],
+    cinto: ['Cinto afivelado do primeiro ao último quilômetro.'],
+    velocidade: ['Distância é tempo para reagir.', 'O prazo se ajusta. A vida, não.'],
+    'carga-descarga': ['Operação segura começa antes da primeira válvula.']
+  };
+  const curto = (t, n) => String(t || '').split(' ').slice(0, n || 12).join(' ').replace(/[,;:]$/, '');
+  D.assistenteReel = function (o) {
+    const T = D.acharTema(o.tema) || D.temaGenerico(String(o.tema || 'Segurança').replace(/\s*\(.*\)\s*$/, ''));
+    const fig = D.figuraDoTema(o.tema + ' ' + T.nome);
+    const frasesT = FRASES_TEMA[T.id] || [T.msg];
+    const icProib = T.id === 'celular' ? 'celular' : T.id === 'alcool' ? 'proibido' : T.id === 'incendio' ? 'fogo' : 'mao';
+    const C = (m, x) => D.novaCena(m, Object.assign({ figura: fig }, x));
+    const nome = String(o.tema || T.nome).replace(/\s*\(.*\)\s*$/, '');
+    let lista = [];
+    const abre = (rotulo) => C('abertura', { titulo: nome, texto: rotulo, duracao: 3 });
+    if (o.tipo === 'comunicado') {
+      lista = [[0, abre('Comunicado SSMA')], [1, C('alerta', { titulo: curto(T.risco[0], 8), texto: curto(T.risco[1], 16), duracao: 4 })],
+        [2, C('lista', { titulo: T.passos[0], texto: T.passos[1].map((b) => b[0]).join('\n'), duracao: 5 })],
+        [4, C('ilustracao', { titulo: 'Lembre-se', texto: T.certo[0], descImagem: `${nome}: ${T.certo[0]}`, duracao: 4 })],
+        [3, C('frase', { texto: frasesT[0], duracao: 3 })]];
+    } else if (o.tipo === 'campanha') {
+      lista = [[0, abre('Campanha')], [1, C('frase', { texto: frasesT[0], duracao: 3 })],
+        [2, C('ilustracao', { titulo: curto(T.risco[0], 8), texto: curto(T.risco[1], 14), descImagem: `${nome}: ${T.risco[1]}`, duracao: 4 })],
+        [3, C('lista', { titulo: T.dicas[0], texto: T.dicas[1].slice(0, 3).join('\n'), duracao: 5 })],
+        [5, C('icone', { icone: T.comp[0][0] || 'check', titulo: T.comp[0][1], texto: T.comp[0][2], duracao: 4 })],
+        [4, C('icone', { icone: (T.comp[1] || T.comp[0])[0] || 'check', titulo: (T.comp[1] || T.comp[0])[1], texto: (T.comp[1] || T.comp[0])[2], duracao: 4 })]];
+    } else if (o.tipo === 'licao') {
+      lista = [[0, abre('Lição aprendida')],
+        [1, C('alerta', { titulo: 'O que aconteceu', texto: '[PREENCHER] Descreva o ocorrido, sem nomes nem placas.', duracao: 5 })],
+        [2, C('lista', { titulo: 'Por que aconteceu', texto: '[PREENCHER]', duracao: 4 })],
+        [3, C('lista', { titulo: 'O que muda a partir de agora', texto: T.passos[1].map((b) => b[0]).slice(0, 3).join('\n'), duracao: 5 })],
+        [4, C('frase', { texto: frasesT[0], duracao: 3 })]];
+    } else { // certo x errado e o porquê
+      lista = [[0, abre('Certo x errado')],
+        [1, C('proibido', { icone: icProib, titulo: 'Errado', texto: T.errado[0], duracao: 4 })],
+        [2, C('ilustracao', { titulo: 'Certo', texto: T.certo[0], descImagem: `${nome}: ${T.certo[0]}`, duracao: 4 })],
+        [3, C('alerta', { titulo: 'Por quê?', texto: curto(T.risco[1], 18), duracao: 4 })],
+        [4, C('frase', { texto: frasesT[0], duracao: 3 })],
+        [6, C('proibido', { icone: icProib, titulo: 'Errado', texto: T.errado[1] || T.errado[0], duracao: 4 })],
+        [7, C('ilustracao', { titulo: 'Certo', texto: T.certo[1] || T.certo[0], descImagem: `${nome}: ${T.certo[1] || T.certo[0]}`, duracao: 4 })],
+        [5, C('frase', { texto: frasesT[1] || frasesT[0], duracao: 3 })]];
+    }
+    // frases obrigatórias, exatamente como a pessoa escreveu
+    const obrig = String(o.frases || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9à-ú]/g, '');
+    obrig.forEach((f, k) => {
+      lista = lista.filter((x) => !(x[1].modelo === 'frase' && norm(x[1].texto) === norm(f)));
+      lista.push([-1 + k * 0.01, C('frase', { texto: f, duracao: 3, obrigatoria: true })]);
+    });
+    // quantas cenas cabem: ~1 cena a cada 4,5 s, sem cortar as obrigatórias
+    const dur = Math.max(15, Math.min(60, +o.dur || 30));
+    const cabe = Math.max(3, Math.round(dur / 4.5)) - 1; // menos o fecho
+    const ordenadas = lista.slice().sort((a, b) => a[0] - b[0]);
+    const obr = ordenadas.filter((x) => x[1].obrigatoria), resto = ordenadas.filter((x) => !x[1].obrigatoria);
+    let escolhidas = resto.slice(0, Math.max(1, cabe - obr.length)).concat(obr);
+    const abertura = escolhidas.find((x) => x[1].modelo === 'abertura') || resto[0];
+    escolhidas = [abertura].concat(escolhidas.filter((x) => x !== abertura));
+    const cenas = escolhidas.map((x) => x[1]);
+    const fechoT = frasesT.find((f) => !cenas.some((c) => norm(c.texto) === norm(f))) || 'Segurança é um valor.';
+    cenas.push(C('encerramento', { titulo: fechoT, texto: fechoT === 'Segurança é um valor.' ? '' : 'Segurança é um valor.', duracao: 3 }));
+    const a = { cenas };
+    D.ajustarDuracaoAnim(a, dur);
+    return { tema: nome, cenas: a.cenas, figura: fig };
+  };
 })();

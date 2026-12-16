@@ -254,3 +254,15 @@
     return q;
   };
 })();
+
+(function () {
+  const D = window.DSS;
+  /* milissegundos de cada slide: pelo roteiro; se houver duração escolhida, ajusta para fechar nela */
+  D.temposSlides = function (p) {
+    const all = D.allSlides(p);
+    let seg = all.map((_, i) => { const f = D.falaDoSlide(p, i); return D.duracaoFala(f == null ? null : D.paraFala(f, p).texto); });
+    const alvo = +p.duracaoAlvo || 0;
+    if (alvo) { const soma = seg.reduce((a, b) => a + b, 0) || 1; seg = seg.map((s) => Math.max(3, s * alvo / soma)); }
+    return seg.map((s) => Math.round(s * 1000));
+  };
+})();

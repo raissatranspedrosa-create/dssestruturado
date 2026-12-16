@@ -304,7 +304,12 @@ ${FORMATO_JSON(true)}`;
   }
 
   /* ---------------- gerar apresentação inteira ---------------- */
-  D.iaGerarApresentacao = (pedido, base, sinal) => comReserva(() => gerarOnline(pedido, base, sinal), () => D.assistenteGerar(pedido, base));
+  D.iaGerarApresentacao = async (pedido, base, sinal) => {
+    const p = await comReserva(() => gerarOnline(pedido, base, sinal), () => D.assistenteGerar(pedido, base));
+    p.figura = D.figuraDoTema([pedido, p.tema, p.objetivo].join(' '));
+    D.prepararDesenhos(p);
+    return p;
+  };
   async function gerarOnline(pedido, base, sinal) {
     const livre = base.modo === 'livre';
     const extras = [];
@@ -377,23 +382,58 @@ ${p.slides.map((s, k) => `${k + 2}. ${[s.titulo, s.frase, ...s.blocos.map((b) =>
     return { capa: str(j.capaFala, 1000), falas: j.falas.map((f) => str(f, 1500)), fim: str(j.fimFala, 800) };
   }
 
+  /* ---------------- REELS: roteiro vertical ---------------- */
+  D.iaGerarReel = (o, sinal) => comReserva(() => reelOnline(o, sinal), () => D.assistenteReel(o));
+  async function reelOnline(o, sinal) {
+    const modelos = Object.entries(D.MODELOS_CENA).map(([k, m]) => `"${k}": ${m.nome}. Campos: ${m.campos.map((x) => (x === 'imagem' ? 'descImagem (descrição do desenho, em inglês)' : x)).join(', ')}.`).join('\n');
+    const dur = Math.max(15, Math.min(60, +o.dur || 30));
+    const j = await chamar(`Você roteiriza Reels animados verticais da equipe de SSMA de uma transportadora rodoviária de produtos perigosos (estrada, caminhão-tanque, segurança). Público: motoristas e colaboradores.
+TOM: formal, curto e respeitoso. Os motoristas já conhecem as regras: lembre, sem sermão. Exemplos de tom: "Motor ligado, celular desligado.", "A mensagem espera. A estrada, não.", "Parado no trânsito também é direção." Evite frases informais ou estranhas.
+FIDELIDADE: não contradiga os procedimentos da empresa (PO SSMA 27 para Carga Líquida, PO SSMA 27.1 para Demais Operações). Exemplo: ver mensagens e ligar é permitido com o caminhão estacionado em local seguro; não escreva "só no horário de almoço". NUNCA invente números (velocidade, metros, quantidades): use [PREENCHER] se precisar de um número que o usuário não deu. Sem nomes de pessoas, placas ou clientes, a não ser os informados.
+Textos na tela curtíssimos: título até 7 palavras, texto até 14 palavras.
+Modelos de cena:
+${modelos}
+Comece com "abertura" e termine com "encerramento". Use cerca de uma cena a cada 4 a 5 segundos.
+No tipo "Certo x errado e o porquê": as cenas do comportamento errado têm o título exatamente "Errado", as do comportamento certo "Certo" e a explicação "Por quê?" (o site desenha essas etiquetas).
+Responda SOMENTE com JSON: {"tema":"...","figura":um de [${Object.keys(D.FIGURAS_NOMES).map((k) => '"' + k + '"').join(', ')}],"cenas":[{"modelo":"...","titulo":"...","texto":"...","icone":"...","descImagem":"...","duracao":4}]}. Na cena "lista", itens separados por "\n".`,
+    `Tema: ${o.tema}\nTipo de vídeo: ${D.REELS_TIPOS[o.tipo] || o.tipo}\nDuração total: ${dur} segundos\nPúblico: ${D.REELS_PUBLICO[o.publico] || o.publico}${tem(o.frases) ? `\nFrases que precisam aparecer EXATAMENTE como escritas (cada uma numa cena "frase"):\n${o.frases}` : ''}`, sinal);
+    let cenas = (j.cenas || []).filter((c) => c && D.MODELOS_CENA[c.modelo]).slice(0, 20).map((c) => {
+      const extra = { titulo: str(c.titulo, 80), texto: str(c.texto, 200), numero: '', descImagem: c.modelo === 'ilustracao' ? str(c.descImagem || c.titulo, 300) : '', duracao: Math.max(2, Math.min(10, parseInt(c.duracao, 10) || 4)) };
+      if (D.ICONS[c.icone]) extra.icone = c.icone;
+      return D.novaCena(c.modelo, extra);
+    });
+    if (cenas.length < 3) throw new Error('Roteiro curto demais.');
+    const obrig = String(o.frases || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    obrig.forEach((f) => { if (!cenas.some((c) => [c.titulo, c.texto].includes(f))) cenas.splice(Math.max(1, cenas.length - 1), 0, D.novaCena('frase', { texto: f, duracao: 3, obrigatoria: true })); });
+    if (cenas[0].modelo !== 'abertura') cenas.unshift(D.novaCena('abertura', { titulo: str(j.tema, 80) || o.tema, texto: D.REELS_TIPOS[o.tipo] || '', duracao: 3 }));
+    if (cenas[cenas.length - 1].modelo !== 'encerramento') cenas.push(D.novaCena('encerramento', { titulo: 'Segurança é um valor.', duracao: 3 }));
+    const fig = D.FIGURAS_NOMES[j.figura] ? j.figura : D.figuraDoTema(o.tema);
+    cenas.forEach((c) => { if (c.modelo === 'ilustracao' && !c.figura) c.figura = fig; });
+    const a = { cenas }; D.ajustarDuracaoAnim(a, dur);
+    return { tema: str(j.tema, 100) || o.tema, cenas: a.cenas, figura: fig };
+  }
+
   /* ---------------- cenas da animação ---------------- */
-  D.iaGerarCenas = (pedido, sinal) => comReserva(() => cenasOnline(pedido, sinal), () => D.assistenteCenas(pedido));
-  async function cenasOnline(pedido, sinal) {
-    const modelos = Object.entries(D.MODELOS_CENA).map(([k, m]) => `"${k}": ${m.nome} — ${m.dica} Campos: ${m.campos.join(', ')}.`).join('\n');
+  D.iaGerarCenas = (pedido, sinal, dur) => comReserva(() => cenasOnline(pedido, sinal, dur), () => D.assistenteCenas(pedido, dur));
+  async function cenasOnline(pedido, sinal, dur) {
+    const modelos = Object.entries(D.MODELOS_CENA).map(([k, m]) => `"${k}": ${m.nome} — ${m.dica} Campos: ${m.campos.map((x) => (x === 'imagem' ? 'descImagem (descrição do desenho, em inglês)' : x)).join(', ')}.`).join('\n');
     const j = await chamar(`Você roteiriza animações curtas (20 a 60 segundos), sem narração, de segurança para uma transportadora de produtos perigosos, em português do Brasil. Textos curtíssimos (título até 8 palavras, texto até 14 palavras). NUNCA invente números: o campo "numero" fica sempre "".
 Modelos de cena disponíveis:
 ${modelos}
 Ícones possíveis: ${ICONES}.
-Comece com "abertura" e termine com "encerramento". Use de 5 a 10 cenas. Duração de cada cena entre 3 e 7 segundos.
-Responda SOMENTE com JSON: {"tema":"...","cenas":[{"modelo":"...","titulo":"...","texto":"...","icone":"...","duracao":4}]}. Na cena "lista", os itens vão no "texto" separados por "\\n".`, `Pedido: ${pedido}`, sinal);
+Comece com "abertura" e termine com "encerramento". Use de 5 a 40 cenas (siga a duração pedida: cerca de uma cena a cada 6 segundos), incluindo 2 ou 3 cenas "ilustracao" com desenhos do ASSUNTO pedido (ex.: num tema sobre cães, mostre cães). Duração de cada cena entre 3 e 7 segundos.
+Informe também "figura": a figura principal do tema, uma de [${Object.keys(D.FIGURAS_NOMES).map((k) => '"' + k + '"').join(', ')}].
+Responda SOMENTE com JSON: {"tema":"...","figura":"...","cenas":[{"modelo":"...","titulo":"...","texto":"...","icone":"...","descImagem":"...","duracao":4}]}. Na cena "lista", os itens vão no "texto" separados por "\\n".`, `Pedido: ${pedido}${dur ? `\nDuração desejada do vídeo: ${dur} segundos (cerca de ${Math.round(dur / 6)} cenas).` : ''}`, sinal);
     const cenas = (j.cenas || []).filter((c) => c && D.MODELOS_CENA[c.modelo]).slice(0, D.LIMITE_CENAS).map((c) => {
-      const extra = { titulo: str(c.titulo, 90), texto: str(c.texto, 300), numero: '', duracao: Math.max(2, Math.min(12, parseInt(c.duracao, 10) || D.MODELOS_CENA[c.modelo].dur)) };
+      const extra = { titulo: str(c.titulo, 90), texto: str(c.texto, 300), numero: '', descImagem: c.modelo === 'ilustracao' ? str(c.descImagem || c.titulo, 300) : '', duracao: Math.max(2, Math.min(12, parseInt(c.duracao, 10) || D.MODELOS_CENA[c.modelo].dur)) };
       if (D.ICONS[c.icone]) extra.icone = c.icone;
       return D.novaCena(c.modelo, extra);
     });
     if (!cenas.length) throw new Error('A IA não devolveu cenas. Tente descrever melhor.');
-    return { tema: str(j.tema, 100) || pedido.slice(0, 80), cenas };
+    const fig = D.FIGURAS_NOMES[j.figura] ? j.figura : D.figuraDoTema(pedido);
+    if (!cenas.some((c) => c.modelo === 'ilustracao')) cenas.splice(1, 0, D.novaCena('ilustracao', { titulo: str(j.tema, 80), descImagem: pedido, duracao: 5 }));
+    cenas.forEach((c) => { if (c.modelo === 'ilustracao' && !c.figura) c.figura = fig; });
+    return { tema: str(j.tema, 100) || pedido.slice(0, 80), cenas, figura: fig };
   }
 })();
 

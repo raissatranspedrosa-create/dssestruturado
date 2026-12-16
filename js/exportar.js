@@ -12,6 +12,54 @@
   let libPptx = null, libDocx = null;
   const carregarPptx = () => libPptx || (libPptx = script('vendor/pptxgen.bundle.js'));
   const carregarDocx = () => libDocx || (libDocx = script('vendor/docx.iife.js'));
+  let libZip = null;
+  const carregarZip = () => libZip || (libZip = script('vendor/jszip.min.js'));
+
+  /* ---------------- PowerPoint animado: transição e entrada dos elementos ----------------
+     Acrescenta ao .pptx gerado, em cada slide, uma transição suave e a entrada em sequência
+     (efeito "Esmaecer", automático) de títulos, cards, imagens e tabelas. O rodapé fica parado. */
+  const RODAPE_EMU = 6200000, LARGO = 12000000, ALTO = 5500000;
+  async function animarPptx(blob, tempos) {
+    await carregarZip();
+    const zip = await window.JSZip.loadAsync(blob);
+    const nomes = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n));
+    for (const nome of nomes) {
+      let xml = await zip.file(nome).async('string');
+      if (xml.indexOf('<p:timing') >= 0) continue;
+      const doc = new DOMParser().parseFromString(xml, 'application/xml');
+      const arvore = doc.getElementsByTagName('p:spTree')[0];
+      if (!arvore) continue;
+      const alvos = [];
+      Array.from(arvore.children).forEach((el) => {
+        const tipo = el.tagName;
+        if (!['p:sp', 'p:pic', 'p:graphicFrame'].includes(tipo)) return;
+        const c = el.getElementsByTagName('p:cNvPr')[0];
+        const off = el.getElementsByTagName('a:off')[0];
+        const ext = el.getElementsByTagName('a:ext')[0];
+        if (!c || !off) return;
+        const y = +off.getAttribute('y') || 0, cx = ext ? +ext.getAttribute('cx') : 0, cy = ext ? +ext.getAttribute('cy') : 0;
+        if (y >= RODAPE_EMU) return;                 // rodapé
+        if (cx >= LARGO && cy >= ALTO) return;       // imagem de fundo
+        alvos.push({ id: c.getAttribute('id'), tipo });
+      });
+      let tn = 5;
+      const efeitos = alvos.map((a, k) => {
+        const id = tn; tn += 3;
+        const atraso = Math.min(2400, 150 + k * 170);
+        return `<p:par><p:cTn id="${id}" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="${k ? 'withEffect' : 'afterEffect'}"><p:stCondLst><p:cond delay="${k ? atraso : 150}"/></p:stCondLst><p:childTnLst>`
+          + `<p:set><p:cBhvr><p:cTn id="${id + 1}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="${a.id}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>`
+          + `<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="${id + 2}" dur="500"/><p:tgtEl><p:spTgt spid="${a.id}"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par>`;
+      }).join('');
+      const blds = alvos.map((a) => (a.tipo === 'p:sp' ? `<p:bldP spid="${a.id}" grpId="0" animBg="1"/>` : a.tipo === 'p:graphicFrame' ? `<p:bldGraphic spid="${a.id}" grpId="0"><p:bldAsOne/></p:bldGraphic>` : '')).join('');
+      const timing = alvos.length ? `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst><p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>${efeitos}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst>${blds ? `<p:bldLst>${blds}</p:bldLst>` : ''}</p:timing>` : '';
+      const num = +((/slide(\d+)\.xml$/.exec(nome) || [])[1]) || 1;
+      const adv = tempos && tempos[num - 1] ? ` advTm="${tempos[num - 1]}"` : '';
+      const transicao = `<p:transition spd="med"${adv}><p:fade/></p:transition>`;
+      xml = xml.replace(/<\/p:sld>\s*$/, transicao + timing + '</p:sld>');
+      zip.file(nome, xml);
+    }
+    return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', compression: 'DEFLATE' });
+  }
 
   /* ---------------- imagens via canvas ---------------- */
   const carregarImg = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('imagem')); im.src = src; });
@@ -68,7 +116,7 @@
   }
   const V = (s) => (tem(s) ? String(s).trim() : '[PREENCHER]');
 
-  D.exportarPPTX = async function (p, aoProgresso) {
+  D.exportarPPTX = async function (p, aoProgresso, opcoes) {
     await carregarPptx();
     const pptx = new window.PptxGenJS();
     pptx.layout = 'LAYOUT_WIDE';
@@ -81,7 +129,8 @@
     const ac = tema.acento, AC = C(ac), SOBRE = C(D.onAccent(ac));
     const all = D.allSlides(p);
     const total = all.length;
-    const arte = svgUrl(D.arte(p), 800, 656);
+    const arteInfo = D.arteUrl(p);
+    const arte = arteInfo.svg ? svgUrl(arteInfo.svg, 800, 656) : arteInfo.img;
     const livre = p.modo === 'livre';
     const logo = p.logo ? Object.assign({ data: p.logo }, await tamanho(p.logo)) : null;
     const S = pptx.ShapeType;
@@ -393,7 +442,8 @@
       rodape(sl, i);
     }
     const blob = await pptx.write({ outputType: 'blob' });
-    return blob;
+    if (opcoes && opcoes.semAnimacao) return blob;
+    try { return await animarPptx(blob, p.duracaoAlvo ? D.temposSlides(p) : null); } catch (e) { console.warn('animação do PowerPoint não aplicada', e); return blob; }
   };
 
   /* ================= WORD: ROTEIRO ================= */

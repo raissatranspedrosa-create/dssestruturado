@@ -330,3 +330,9 @@
 
 .capa-title.cl-l { font-size: 60px; } .capa-title.cl-xl { font-size: 48px; }
 .end-contato:empty { display: none; }
+.end-arte img, .ti-img img, .img-bg img, .capa-foto img, .foto-bg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+@font-face { font-family: 'Poppins'; src: url('../fonts/poppins-latin-400-normal.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Poppins'; src: url('../fonts/poppins-latin-700-normal.woff2') format('woff2'); font-weight: 700; }
+@font-face { font-family: 'Poppins'; src: url('../fonts/poppins-latin-800-normal.woff2') format('woff2'); font-weight: 800; }
+@font-face { font-family: 'Pixelify Sans'; src: url('../fonts/pixelify-sans-latin-400-normal.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Pixelify Sans'; src: url('../fonts/pixelify-sans-latin-700-normal.woff2') format('woff2'); font-weight: 700; }

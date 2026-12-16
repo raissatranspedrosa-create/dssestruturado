@@ -24,7 +24,11 @@ No editor também tem:
 - **✨ Gerar quiz com IA**;
 - **✨ Gerar com IA** nos campos de foto, que cria imagens grátis e sem chave.
 
-Na tela **Animação**, use **✨ Gerar cenas com IA**.
+**Duração (30 s a 5 min):** escolha em **⏱ Duração** na caixa da IA. No vídeo, a IA ajusta o número de cenas e o tempo de cada uma; nos slides, ajusta a quantidade de slides, o **⏱ Automático** do ▶ Apresentar (os slides passam sozinhos) e o avanço automático do PowerPoint. Também dá para mudar depois: em “Dados do DSS” (slides) ou em “Duração total” (animação).
+
+**Desenhos do tema:** as animações e os slides mostram o assunto pedido (ex.: DSS de cachorro → cachorros). Com internet, a IA do site cria os desenhos sozinha, sem chave, enquanto você edita (aparece “🎨 desenhando…”). Sem internet, o site usa figuras próprias: cachorro, gato, cobra, trabalhador com EPI, árvores, chuva, sol e caminhão. Em cada cena “Ilustração do tema” dá para pedir outro desenho, enviar a sua imagem ou escolher a figura.
+
+**DSS em vídeo animado:** deixe marcada a opção **🎬 Também criar a animação em vídeo** na caixa da IA. Depois, no editor, clique em **🎬 Animação** e em **🎬 Exportar vídeo**: sai um MP4 (ou WebM) em colagem de papel, com caminhão, estrada e placas. O botão **🎬 Animação** também funciona em qualquer DSS feita à mão. Na tela **Animação**, dá para gerar as cenas direto, com **✨ Gerar cenas com IA**.
 
 **Escolha da IA:** fica na própria caixa “Criar com IA”, na tela inicial: **IA do site** ou **Assistente SSMA sem internet**, ambas grátis e sem chave. Opções avançadas (com chave ou programa instalado) ficam escondidas em **✨ IA** e não são necessárias.
 
@@ -108,7 +112,7 @@ Dica: o site do GitHub e o `index.html` aberto direto do computador são “luga
 3. Os avisos embaixo da prévia mostram o que falta: mais de 15 slides, mais de 40 palavras num slide, dois slides seguidos com o mesmo formato, campos `[PREENCHER]`.
 4. **Ver todos os slides** → **Apresentar**: os slides entram animados (setas do teclado, F = tela cheia, R = repetir a animação; dá para desligar a animação no botão da barra de baixo). No editor, o botão **✨ Ver animação** mostra como o slide vai entrar.
 5. Menu **Baixar ▾**:
-   - **PowerPoint (.pptx)**: slides editáveis no padrão visual, com a fala de cada slide nas anotações do apresentador.
+   - **PowerPoint animado (.pptx)**: slides editáveis no padrão visual, com transição suave entre os slides e os elementos entrando em sequência sozinhos (efeito Esmaecer). A fala de cada slide fica nas anotações do apresentador. Para mudar as animações, use a aba **Animações** do PowerPoint.
    - **PDF**: na janela de impressão, escolha “Salvar como PDF”.
    - **Roteiro (Word)**: blocos “SLIDE N — TÍTULO”, fala entre aspas, duração estimada por slide e total. Números e siglas saem por extenso.
    - **Quiz (Word)**: 3 perguntas de múltipla escolha, com gabarito numa página separada.
@@ -156,3 +160,24 @@ Números nunca são inventados: o modelo “Número em destaque” mostra só o 
 ### Fonte
 
 Os slides usam Calibri quando ela está instalada no computador. Se não estiver, usam a Carlito (incluída no site, licença SIL Open Font), que tem as mesmas medidas.
+
+## 📱 Reels animados da SSMA
+
+Menu **📱 Reels**, ou o botão “📱 Reels” na caixa da página inicial.
+
+1. **Tema:** escreva o tema ou toque numa sugestão.
+2. **Tipo:** Certo x errado e o porquê, Comunicado, Campanha ou Lição aprendida.
+3. **Duração:** de 15 a 60 segundos (padrão: 30).
+4. **Público:** Carga Líquida (PO SSMA 27) ou Demais Operações (PO SSMA 27.1).
+5. **Frases obrigatórias:** aparecem exatamente como foram escritas.
+6. **Estilo da arte:** recorte de papel, desenho plano, pixel art, caderno, lousa, infográfico, tipografia ou fotos da frota (as fotos são enviadas por você).
+7. **Logo:** aparece em todas as cenas e grande, em branco, no encerramento.
+
+O site monta o **roteiro** numa tabela que você pode editar. Depois pergunta “Posso criar o vídeo agora?”. O vídeo sai em **1080 × 1920 (vertical)**, sem narração. Na prévia, use “🎬 Exportar vídeo” para baixar em MP4 no Chrome ou no Edge.
+
+Antes de publicar:
+- A revisão da equipe de SSMA é obrigatória.
+- Se o vídeo for para fora da empresa, passe também pela Comunicação & Marketing.
+- A fonte Poppins substitui a Myriad Pro.
+
+No editor de animação também dá para trocar o formato (horizontal ou vertical), o estilo e a logo de qualquer vídeo.

@@ -195,7 +195,7 @@
       corAcento: '', logo: '', fotoCapa: '',
       contato: { setor: 'SSMA Corporativo', telefone: '', email: '' }, slides: [],
       capaFala: '', capaSemFala: false, fimFala: '', fimSemFala: false, siglas: '', quiz: null,
-      modo: 'dss', subtitulo: '', autor: '', data: '', categoria: '', visual: 'corporativo', corPrincipal: '#0F345A', fonteTit: ''
+      modo: 'dss', animacaoId: '', figura: '', imgPendentes: [], duracaoAlvo: '', subtitulo: '', autor: '', data: '', categoria: '', visual: 'corporativo', corPrincipal: '#0F345A', fonteTit: ''
     }, p || {});
     if (!Array.isArray(p.quiz) || p.quiz.length !== 3) p.quiz = D.quizVazio ? D.quizVazio() : [];
     p.quiz = p.quiz.map((q) => ({ pergunta: q.pergunta || '', alternativas: [0, 1, 2, 3].map((k) => (q.alternativas || [])[k] || ''), correta: +q.correta || 0 }));

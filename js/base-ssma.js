@@ -504,6 +504,24 @@
       ['O que ajuda a prevenir dor lombar de quem dirige?', 'Banco bem regulado e pausas com alongamento', 'Dirigir sem pausas', 'Banco o mais longe possível do volante', 'Não há o que fazer']]
   });
 
+
+  T('caes', 'Cães e animais soltos', 'cachorro, cachorros, cão, cao, cães, caes, cadela, mordida, mordedura, latido, animal solto, animais soltos, raiva, cão bravo, cachorro bravo', 'saude', 'alerta', {
+    obj: 'Evitar mordidas de cães nas entregas, nos pátios de clientes e nas paradas.',
+    msg: 'Cachorro solto? Pare, não corra e peça para prender antes de descer.',
+    risco: ['Território de cachorro', 'Ao entrar no pátio de um cliente ou numa parada, o cão pode ver você como ameaça.'],
+    sinais: ['Sinais de que o cão pode atacar', [['olho', 'Olhar fixo e corpo rígido', 'Orelhas para trás ou em pé, pelos eriçados.'], ['alerta', 'Rosnado e dentes', 'Lábios puxados, latido forte e contínuo.'], ['mao', 'Aproximação rápida', 'Vem correndo na sua direção.']]],
+    passos: ['Se um cão vier na sua direção', [['Não corra', 'Correr faz o cão perseguir.'], ['Fique de lado e parado', 'Braços junto ao corpo, sem encarar.'], ['Use uma barreira', 'Prancheta ou mochila entre você e o cão.'], ['Afaste-se devagar', 'De lado, sem dar as costas de repente.']]],
+    certo: ['Pedir ao cliente para prender o animal antes de descer', 'Buzinar e observar antes de sair da cabine', 'Lavar a mordida com água e sabão e procurar atendimento'],
+    errado: ['Correr ou gritar perto do cão', 'Estender a mão para fazer carinho em cão desconhecido', 'Ignorar uma mordida pequena'],
+    dicas: ['Lembretes', ['Observe o local antes de abrir a porta', 'Não alimente cães nas paradas', 'Mantenha distância de cães comendo ou com filhotes', 'Mordida sempre exige avaliação médica', 'Comunique o SSMA e registre a ocorrência']],
+    num: ['Ocorrências com cães', 'ocorrências com cães registradas no período', ''],
+    graf: ['Onde acontecem', ['Clientes', 'Paradas e postos', 'Vias públicas']],
+    comp: [['olho', 'Eu observo antes de descer', 'E peço para prenderem o animal.'], ['telefone', 'Eu comunico e procuro atendimento', 'Mordida nunca é pequena demais.']],
+    quiz: [['Um cão vem correndo na sua direção. O certo é:', 'Ficar parado, de lado, sem encarar e usar uma barreira', 'Correr para a cabine de costas para o cão', 'Gritar e agitar os braços', 'Estender a mão para ele cheirar'],
+      ['Foi mordido por um cão. O que fazer?', 'Lavar com água e sabão, procurar atendimento médico e comunicar', 'Colocar um curativo e esquecer', 'Esperar para ver se infecciona', 'Passar pomada caseira e seguir'],
+      ['Antes de descer no pátio de um cliente com cães soltos:', 'Pedir para prenderem o animal', 'Descer rápido antes que ele veja', 'Levar comida para distraí-lo', 'Não há cuidado especial']]
+  });
+
   /* ---------------- tema genérico (para assuntos fora da base) ---------------- */
   D.temaGenerico = function (tema) {
     const t = tema.charAt(0).toLowerCase() + tema.slice(1);
