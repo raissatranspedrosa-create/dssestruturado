@@ -530,7 +530,7 @@ code { background: var(--lavanda); color: var(--roxo2); }
 /* ===== Capa (como a referência) ===== */
 .capa { position: relative; overflow: hidden; border-radius: 30px; min-height: 640px; margin: 6px 0 30px; box-shadow: 0 34px 80px rgba(109,40,217,.28); background: #fff; isolation: isolate; }
 .capa-ondas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
-.capa-txt { position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%); z-index: 3; text-align: center; color: #fff; padding: 0 24px; width: min(640px, 88%); box-sizing: border-box; }
+.capa-txt { position: absolute; left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); z-index: 3; text-align: center; color: #fff; padding: 0 24px; width: min(640px, 88%); box-sizing: border-box; }
 .capa-txt h1 { color: #fff; font-size: 46px; line-height: 1.05; margin: 0 0 14px; letter-spacing: -.5px; text-shadow: 0 2px 10px rgba(45,10,90,.55), 0 10px 30px rgba(76,29,149,.4); }
 .capa-txt p { color: rgba(255,255,255,.9); margin: 0 auto 26px; max-width: 470px; font-size: 16px; }
 .capa-cta { display: inline-flex; align-items: center; gap: 12px; background: #fff; color: #4C1D95; text-decoration: none; font-weight: 700; letter-spacing: 1px; font-size: 14px; padding: 6px 26px 6px 6px; border-radius: 40px; box-shadow: 0 14px 30px rgba(40,10,80,.3); transition: transform .2s; }
@@ -552,7 +552,7 @@ code { background: var(--lavanda); color: var(--roxo2); }
 .capa-atalhos { position: absolute; z-index: 3; left: 24px; bottom: 22px; display: flex; gap: 8px; }
 .capa-atalhos a { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.7); display: grid; place-items: center; text-decoration: none; font-size: 15px; background: rgba(255,255,255,.08); transition: background .2s; }
 .capa-atalhos a:hover { background: rgba(255,255,255,.25); }
-@media (max-width: 800px) { .foguete { width: 180px; height: 180px; right: 4%; top: 60px; } .capa-txt { bottom: 54px; } .capa-txt h1 { font-size: 34px; } .planeta.p1 { width: 70px; height: 70px; top: 170px; } }
+@media (max-width: 800px) { .foguete { width: 180px; height: 180px; right: 4%; top: 60px; } .capa-txt h1 { font-size: 34px; } .planeta.p1 { width: 70px; height: 70px; top: 170px; } }
 @media (prefers-reduced-motion: reduce) { .foguete, .foguete .chama { animation: none; } }
 
 /* caixa de criação clara (abaixo da capa) */
@@ -570,7 +570,7 @@ code { background: var(--lavanda); color: var(--roxo2); }
 .ia-box.clara .seg { background: var(--lavanda); } .ia-box.clara .seg span { color: #4B4362; } .ia-box.clara .seg input:checked + span { background: var(--grad); color: #fff; }
 .ia-box.clara .ia-anim input { accent-color: var(--roxo); }
 .capa { min-height: 640px; }
-.capa-txt { bottom: 70px; }
+.capa-txt { top: 50%; bottom: auto; transform: translate(-50%, -50%); }
 .planeta.p3 { right: 24%; bottom: 70px; }
 
 /* ===== Galeria, editor de imagem ===== */

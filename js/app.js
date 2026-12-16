@@ -470,7 +470,7 @@ ${F.inp('Modelo de imagem (opcional, vazio = ' + D.IA_IMAGEM[img].modelo + ')', 
   </form>
 </section>
 
-<div class="secao-tit"><div class="bolinha">${D.icon('caminhao')}</div><h2>Ou monte você mesmo</h2><p>Sem IA: o site cria a estrutura e você escreve.</p></div>
+${base ? `<div class="secao-tit"><div class="bolinha">${D.icon('caminhao')}</div><h2>Ou monte você mesmo</h2><p>Sem IA: o site cria a estrutura e você escreve.</p></div>
 <div class="duas-col">
 <section class="painel" id="nova">
   <h2>${base && !baseLivre ? 'Refazer DSS com outros parâmetros' : 'Nova DSS (manual)'}</h2>
@@ -505,7 +505,7 @@ ${F.inp('Modelo de imagem (opcional, vazio = ' + D.IA_IMAGEM[img].modelo + ')', 
     <div class="acoes"><button class="btn" type="submit">Criar apresentação</button></div>
   </form>
 </section>
-</div>
+</div>` : ''}
 
 <div class="secao-tit"><div class="bolinha">${D.icon('escudo')}</div><h2>Exemplos para inspiração</h2><p>Comece de um exemplo e troque o que quiser. Os números ficam em <span class="ph-ui">[PREENCHER]</span>.</p></div>
 <section class="painel">
@@ -590,11 +590,11 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
 
     /* ---- DSS manual ---- */
     const form = $('#form-nova');
-    form.addEventListener('change', (e) => {
+    if (form) form.addEventListener('change', (e) => {
       if (e.target.dataset.b === 'tipo') $('.cor-campo', form).hidden = !['saude', 'campanha'].includes(e.target.value);
       if (e.target.dataset.b === 'cor') $('[data-b="usarCor"]', form).checked = true;
     });
-    form.addEventListener('submit', async (e) => {
+    if (form) form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const g = (k) => { const el = $(`[data-b="${k}"]`, form); return el.type === 'checkbox' ? el.checked : el.value.trim(); };
       const tipo = g('tipo');
@@ -614,8 +614,8 @@ ${recentes.length ? `<div class="secao-tit"><div class="bolinha">${D.icon('relog
 
     /* ---- apresentação livre manual ---- */
     const fl = $('#form-livre');
-    fl.addEventListener('change', (e) => { if (e.target.name === 'vis') $('.cores-pers', fl).hidden = e.target.value !== 'personalizado'; });
-    fl.addEventListener('submit', async (e) => {
+    if (fl) fl.addEventListener('change', (e) => { if (e.target.name === 'vis') $('.cores-pers', fl).hidden = e.target.value !== 'personalizado'; });
+    if (fl) fl.addEventListener('submit', async (e) => {
       e.preventDefault();
       const g = (k) => $(`[data-b="${k}"]`, fl).value.trim();
       if (!g('tema')) { toast('Escreva o título.', 'erro'); return; }
